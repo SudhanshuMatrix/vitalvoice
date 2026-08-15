@@ -1,0 +1,67 @@
+# IDE / Editor config
+.vscode/
+.idea/
+.claude/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# System / OS
+.DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Python Caches & Envs
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.ruff_cache/
+.venv/
+venv/
+ENV/
+env/
+dist/
+build/
+*.egg-info/
+uv.lock.bak
+
+# Node / Frontend Caches & Build Outputs
+node_modules/
+.next/
+out/
+.pnp
+.pnp.js
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+*.log
+*.tsbuildinfo
+.eslintcache
+
+# Go Build Output & Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+services/auth-backend/go_build_test.exe
+services/auth-backend/truevoice-backend.exe
+
+# Secrets & Local Configurations
+.env
+.env.local
+.env.*.local
+.env.development.local
+.env.test.local
+.env.production.local
+services/ai-backend/.env
+services/auth-backend/.env
+credentials.json
+service-account*.json
+*.pem
+*.key

@@ -1,0 +1,69 @@
+version: '3.8'
+
+services:
+  # 1. PostgreSQL Database with pgvector pre-installed
+  db:
+    image: ankane/pgvector:v0.5.1
+    container_name: truevoice-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: secure-db-password-123
+      POSTGRES_DB: truevoice
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    restart: always
+
+  # 2. Python FastAPI AI Service
+  ai-service:
+    build:
+      context: ./services/ai-backend
+      dockerfile: ../docker/Dockerfile.ai
+    container_name: truevoice-ai
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+      - HF_TOKEN=${HF_TOKEN}
+      - GO_BACKEND_URL=http://backend:5000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+    restart: always
+
+  # 3. Go Backend Service
+  backend:
+    build:
+      context: ./services/auth-backend
+      dockerfile: ../docker/Dockerfile.go
+    container_name: truevoice-backend
+    environment:
+      - DATABASE_URL=postgres://postgres:secure-db-password-123@db:5432/truevoice?sslmode=disable
+      - JWT_SECRET=${JWT_SECRET}
+      - AI_SERVICE_URL=http://ai-service:8000
+      - PORT=5000
+    ports:
+      - "5000:5000"
+    depends_on:
+      - db
+      - ai-service
+    restart: always
+
+  # 4. Next.js Frontend
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: ../docker/Dockerfile.frontend
+    container_name: truevoice-frontend
+    environment:
+      - NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:5000
+      - NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:5000
+      - NEXT_PUBLIC_AI_ASSISTANT_NAME=${NEXT_PUBLIC_AI_ASSISTANT_NAME}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  pgdata:
