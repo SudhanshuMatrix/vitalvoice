@@ -1,0 +1,1673 @@
+"use client";
+
+import React, { useEffect, useState, useRef } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { DotPattern } from "@/components/ui/dot-pattern";
+import { cn } from "@/lib/utils";
+import { BACKEND_HTTP, BACKEND_WS, Role } from "@/lib/types";
+import ClinicianVideoPanel from "@/components/ClinicianVideoPanel";
+import { useVideoCall } from "@/lib/useVideoCall";
+
+// Environment variable for Assistant name
+const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "TrueVoice Assistant";
+
+interface Patient {
+	id: string;
+	patient_name: string;
+	condition_category: string;
+	last_update: string;
+	access_status: "pending" | "accepted" | "declined" | "none";
+	request_id: string | null;
+}
+
+export default function DoctorDashboard() {
+	const router = useRouter();
+	const [token, setToken] = useState<string | null>(null);
+	const [doctorProfile, setDoctorProfile] = useState<any>(null);
+	const [patients, setPatients] = useState<Patient[]>([]);
+	const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
+	const [selectedHistory, setSelectedHistory] = useState<any>(null);
+	const [linkToken, setLinkToken] = useState<string | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const [loading, setLoading] = useState(false);
+	const [origin, setOrigin] = useState("");
+
+	// Tabs/panels
+	const [activeTab, setActiveTab] = useState<"timeline" | "prescribe" | "assistant" | "video">("timeline");
+
+	// Prescription fields
+	const [medSearchQuery, setMedSearchQuery] = useState("");
+	const [medSearchResults, setMedSearchResults] = useState<any[]>([]);
+	const [selectedMed, setSelectedMed] = useState<any>(null);
+	const [dose, setDose] = useState("");
+	const [frequency, setFrequency] = useState("Once daily");
+	const [duration, setDuration] = useState("5 days");
+	const [instruction, setInstruction] = useState("After food");
+	const [notes, setNotes] = useState("");
+	const [prescSuccess, setPrescSuccess] = useState(false);
+	const [mounted, setMounted] = useState(false);
+
+	// Doctor editing states
+	const [isEditingPatient, setIsEditingPatient] = useState(false);
+	const [editPatientName, setEditPatientName] = useState("");
+	const [editPatientAadhaar, setEditPatientAadhaar] = useState("");
+	const [copiedLink, setCopiedLink] = useState(false);
+	const [copiedModalLink, setCopiedModalLink] = useState(false);
+	const [isSearchingMeds, setIsSearchingMeds] = useState(false);
+
+	// Assistant query fields
+	const [assistantQuery, setAssistantQuery] = useState("");
+	const [assistantChat, setAssistantChat] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+	const [isRecording, setIsRecording] = useState(false);
+	const [assistantStatus, setAssistantStatus] = useState<"idle" | "listening" | "transcribing" | "querying">("idle");
+	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+	const audioChunksRef = useRef<Blob[]>([]);
+	const audioContextRef = useRef<AudioContext | null>(null);
+	const analyserRef = useRef<AnalyserNode | null>(null);
+	const rafRef = useRef<number | null>(null);
+	const [pitchBars, setPitchBars] = useState<number[]>(Array(10).fill(10));
+
+	// Attachment previewer
+	const [previewAttachmentId, setPreviewAttachmentId] = useState<string | null>(null);
+
+	// WebRTC consultation streams
+	const [videoCallActive, setVideoCallActive] = useState(false);
+	const [localStream, setLocalStream] = useState<MediaStream | null>(null);
+	const [micOn, setMicOn] = useState(true);
+	const [camOn, setCamOn] = useState(true);
+
+	const videoState = useVideoCall({
+		roomId: selectedPatientId,
+		role: "clinician" as Role,
+		localStream,
+		enabled: videoCallActive,
+	});
+
+	useEffect(() => {
+		setMounted(true);
+		const savedToken = localStorage.getItem("doctor_token");
+		if (!savedToken) {
+			router.push("/login");
+			return;
+		}
+		setToken(savedToken);
+		fetchDoctorData(savedToken);
+		fetchPatients(savedToken);
+		setOrigin(window.location.origin);
+	}, []);
+
+	// Select patient history detail loader
+	useEffect(() => {
+		if (selectedPatientId && token) {
+			fetchHistoryDetail(selectedPatientId, token);
+		} else {
+			setSelectedHistory(null);
+		}
+	}, [selectedPatientId]);
+
+	const fetchDoctorData = async (jwtToken: string) => {
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/doctors/profile?t=${Date.now()}`, {
+				headers: { Authorization: `Bearer ${jwtToken}` },
+				cache: "no-store",
+			});
+			if (res.ok) {
+				const data = await res.json();
+				setDoctorProfile(data);
+			}
+		} catch (err) {
+			console.error("Error fetching doctor profile", err);
+		}
+	};
+
+	const fetchPatients = async (jwtToken: string) => {
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/doctors/patients?t=${Date.now()}`, {
+				headers: { Authorization: `Bearer ${jwtToken}` },
+				cache: "no-store",
+			});
+			if (res.ok) {
+				const data = await res.json();
+				setPatients(data || []);
+			}
+		} catch (err) {
+			console.error("Error fetching patient histories", err);
+		}
+	};
+
+	const fetchHistoryDetail = async (id: string, jwtToken: string, silent = false) => {
+		if (typeof window !== "undefined" && window.speechSynthesis) {
+			window.speechSynthesis.cancel();
+		}
+		if (!silent) setLoading(true);
+		setError(null);
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${id}?t=${Date.now()}`, {
+				headers: { Authorization: `Bearer ${jwtToken}` },
+				cache: "no-store",
+			});
+			if (res.ok) {
+				const data = await res.json();
+				console.log("fetchHistoryDetail success:", data);
+				setSelectedHistory(data);
+				setEditPatientName(data.patient_name || "");
+				setEditPatientAadhaar("");
+				setIsEditingPatient(false);
+				// Reset chat context
+				setAssistantChat([
+					{
+						role: "assistant",
+						content: `Hello, I am the ${ASSISTANT_NAME}. How can I assist you with this patient's pre-screening record today?`,
+					},
+				]);
+			} else {
+				throw new Error("Failed to load history details");
+			}
+		} catch (err: any) {
+			setError(err.message);
+		} finally {
+			if (!silent) setLoading(false);
+		}
+	};
+	const handleUpdatePatientProfile = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!token || !selectedPatientId || !editPatientName.trim()) return;
+
+		try {
+			const res = await fetch(`/api/histories/${selectedPatientId}`, {
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({
+					patient_name: editPatientName,
+					aadhaar_id: editPatientAadhaar,
+				}),
+			});
+
+			if (res.ok) {
+				console.log("Patient profile updated successfully, refreshing details...");
+				setIsEditingPatient(false);
+				fetchHistoryDetail(selectedPatientId, token, true);
+				fetchPatients(token);
+			}
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	const copyToClipboard = (text: string) => {
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(text)
+				.then(() => {
+					console.log("Copied to clipboard via browser API");
+				})
+				.catch((err) => {
+					console.error("Clipboard API failed, trying fallback:", err);
+					fallbackCopyText(text);
+				});
+		} else {
+			fallbackCopyText(text);
+		}
+	};
+
+	const fallbackCopyText = (text: string) => {
+		try {
+			const textArea = document.createElement("textarea");
+			textArea.value = text;
+			textArea.style.top = "0";
+			textArea.style.left = "0";
+			textArea.style.position = "fixed";
+			document.body.appendChild(textArea);
+			textArea.focus();
+			textArea.select();
+			const successful = document.execCommand("copy");
+			document.body.removeChild(textArea);
+			if (successful) {
+				console.log("Copied to clipboard via fallback execCommand");
+			} else {
+				console.error("Fallback copy command unsuccessful");
+			}
+		} catch (err) {
+			console.error("Fallback copy execution error", err);
+		}
+	};
+
+	const handleCopyPatientLink = () => {
+		if (!selectedHistory) return;
+		const url = `${window.location.origin}/pre-screening/${selectedHistory.patient_token}`;
+		copyToClipboard(url);
+		setCopiedLink(true);
+		setTimeout(() => setCopiedLink(false), 2000);
+	};
+
+	const handleLogout = () => {
+		if (typeof window !== "undefined" && window.speechSynthesis) {
+			window.speechSynthesis.cancel();
+		}
+		localStorage.removeItem("doctor_token");
+		localStorage.removeItem("doctor_id");
+		router.push("/login");
+	};
+
+	const handleGenerateLink = async () => {
+		if (!token) return;
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/doctors/links`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${token}` },
+			});
+			if (res.ok) {
+				const data = await res.json();
+				setLinkToken(data.token);
+			}
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	const handleRequestAccess = async (patientId: string) => {
+		if (!token) return;
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/access-requests`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ history_id: patientId }),
+			});
+			if (res.ok) {
+				fetchPatients(token);
+				if (selectedPatientId === patientId) {
+					fetchHistoryDetail(patientId, token);
+				}
+			}
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	// Medicine Auto-complete Search
+	useEffect(() => {
+		// Prevent re-triggering search when selecting a medicine from the dropdown
+		if (selectedMed && selectedMed.name === medSearchQuery) {
+			setMedSearchResults([]);
+			setIsSearchingMeds(false);
+			return;
+		}
+
+		if (medSearchQuery.trim().length > 1) {
+			setIsSearchingMeds(true);
+			fetch(`${BACKEND_HTTP}/api/medicines/search?q=${medSearchQuery}`)
+				.then((res) => res.json())
+				.then((data) => {
+					setMedSearchResults(data || []);
+					setIsSearchingMeds(false);
+				})
+				.catch((err) => {
+					console.error(err);
+					setIsSearchingMeds(false);
+				});
+		} else {
+			setMedSearchResults([]);
+			setIsSearchingMeds(false);
+		}
+	}, [medSearchQuery, selectedMed]);
+
+	const handleAddPrescription = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!token || !selectedPatientId || !selectedMed) return;
+
+		const payload = {
+			health_history_id: selectedPatientId,
+			items: [
+				{
+					medicine_name: selectedMed.name,
+					generic_name: selectedMed.generic_name,
+					strength: selectedMed.strength,
+					form: selectedMed.form,
+					dose: dose,
+					frequency: frequency,
+					duration: duration,
+					timing_instruction: instruction,
+					notes: notes,
+				},
+			],
+		};
+
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/prescriptions`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify(payload),
+			});
+
+			if (res.ok) {
+				setPrescSuccess(true);
+				setSelectedMed(null);
+				setMedSearchQuery("");
+				setDose("");
+				setNotes("");
+				fetchHistoryDetail(selectedPatientId, token);
+				setTimeout(() => setPrescSuccess(false), 3000);
+			}
+		} catch (err) {
+			console.error(err);
+		}
+	};
+
+	// Named Assistant Query logic
+
+	/**
+	 * Detect language from Unicode script ranges.
+	 * Covers 12 major Indian languages + English fallback.
+	 * Returns BCP-47 tag (for SpeechSynthesis) and ISO-639-1 code (for backend).
+	 */
+	const detectLanguage = (text: string): { bcp47: string; iso: string; name: string } => {
+		// Devanagari — Hindi (hi) / Marathi (mr) / Sanskrit
+		// We differentiate Marathi by common function words unique to it
+		if (/[\u0900-\u097F]/.test(text)) {
+			const marathiMarkers = /\b(आहे|नाही|आणि|कसा|काय|मराठी|होते|झाले|असेल)\b/;
+			if (marathiMarkers.test(text)) return { bcp47: "mr-IN", iso: "mr", name: "Marathi" };
+			return { bcp47: "hi-IN", iso: "hi", name: "Hindi" };
+		}
+		// Bengali / Assamese (same script — Assamese has unique chars ৰ ৱ)
+		if (/[\u0980-\u09FF]/.test(text)) {
+			if (/[\u09F0\u09F1]/.test(text)) return { bcp47: "as-IN", iso: "as", name: "Assamese" };
+			return { bcp47: "bn-IN", iso: "bn", name: "Bengali" };
+		}
+		// Gurmukhi — Punjabi
+		if (/[\u0A00-\u0A7F]/.test(text)) return { bcp47: "pa-IN", iso: "pa", name: "Punjabi" };
+		// Gujarati
+		if (/[\u0A80-\u0AFF]/.test(text)) return { bcp47: "gu-IN", iso: "gu", name: "Gujarati" };
+		// Odia (Oriya)
+		if (/[\u0B00-\u0B7F]/.test(text)) return { bcp47: "or-IN", iso: "or", name: "Odia" };
+		// Tamil
+		if (/[\u0B80-\u0BFF]/.test(text)) return { bcp47: "ta-IN", iso: "ta", name: "Tamil" };
+		// Telugu
+		if (/[\u0C00-\u0C7F]/.test(text)) return { bcp47: "te-IN", iso: "te", name: "Telugu" };
+		// Kannada
+		if (/[\u0C80-\u0CFF]/.test(text)) return { bcp47: "kn-IN", iso: "kn", name: "Kannada" };
+		// Malayalam
+		if (/[\u0D00-\u0D7F]/.test(text)) return { bcp47: "ml-IN", iso: "ml", name: "Malayalam" };
+		// Urdu — Arabic/Nastaliq (Perso-Arabic + Arabic extended)
+		if (/[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text)) {
+			return { bcp47: "ur-PK", iso: "ur", name: "Urdu" };
+		}
+		// Default — English
+		return { bcp47: "en-US", iso: "en", name: "English" };
+	};
+
+	/**
+	 * Per-language female voice name keywords for Web Speech API voice selection.
+	 * Browser voice names vary by OS (Windows, macOS, Android, Chrome).
+	 */
+	const FEMALE_VOICE_KEYWORDS: Record<string, string[]> = {
+		"hi": ["google हिन्दी", "lekha", "hindi female", "female"],
+		"mr": ["google मराठी", "marathi female", "female"],
+		"bn": ["google বাংলা", "bengali female", "female"],
+		"as": ["assamese female", "female"],
+		"pa": ["google ਪੰਜਾਬੀ", "punjabi female", "female"],
+		"gu": ["google ગુજરાતી", "gujarati female", "female"],
+		"or": ["odia female", "oriya female", "female"],
+		"ta": ["google தமிழ்", "latha", "tamil female", "female"],
+		"te": ["google తెలుగు", "telugu female", "female"],
+		"kn": ["google ಕನ್ನಡ", "kannada female", "female"],
+		"ml": ["google മലയാളം", "malayalam female", "female"],
+		"ur": ["urdu female", "female"],
+		"en": [
+			"samantha", "victoria", "karen", "moira", "fiona", "tessa",
+			"zira", "hazel", "susan", "google uk english female",
+			"google us english", "female", "woman",
+		],
+	};
+
+	/** Speak text aloud using a soft female voice that matches the detected language */
+	const speakText = (text: string, bcp47: string = "en-US", iso: string = "en") => {
+		if (typeof window === "undefined" || !window.speechSynthesis) return;
+
+		window.speechSynthesis.cancel();
+
+		// Strip markdown so speech sounds natural
+		const cleanText = text.replace(/[*_`#\-]/g, "");
+		const utterance = new SpeechSynthesisUtterance(cleanText);
+		utterance.lang    = bcp47;
+		utterance.rate    = 1.05;   // Natural conversational speed
+		utterance.pitch   = 1.25;   // Softer, more feminine tone
+		utterance.volume  = 1.0;
+
+		const voices   = window.speechSynthesis.getVoices();
+		const keywords = FEMALE_VOICE_KEYWORDS[iso] ?? FEMALE_VOICE_KEYWORDS["en"];
+
+		// 1. Match by language tag first, then keyword
+		const langVoices = voices.filter((v) => v.lang.startsWith(bcp47.split("-")[0]));
+		const femaleVoice =
+			langVoices.find((v) =>
+				keywords.some((kw) => v.name.toLowerCase().includes(kw.toLowerCase()))
+			) ??
+			langVoices[0] ??   // Any voice for the language (often female by default on mobile)
+			voices.find((v) =>   // Last resort: any English female
+				FEMALE_VOICE_KEYWORDS["en"].some((kw) => v.name.toLowerCase().includes(kw))
+			) ??
+			null;
+
+		if (femaleVoice) utterance.voice = femaleVoice;
+		window.speechSynthesis.speak(utterance);
+	};
+
+	const submitAssistantQuery = async (queryText: string, isVoice = false) => {
+		if (!token || !selectedPatientId) return;
+
+		// Cancel ongoing speech synthesis on new query
+		if (typeof window !== "undefined" && window.speechSynthesis) {
+			window.speechSynthesis.cancel();
+		}
+
+		// Auto-detect language from the user's query text
+		const lang = detectLanguage(queryText);
+
+		setAssistantStatus("querying");
+		setAssistantChat((prev) => [...prev, { role: "user", content: queryText }]);
+
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${selectedPatientId}/assistant`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ query: queryText, language: lang.iso }),
+			});
+
+			if (res.ok) {
+				const data = await res.json();
+				setAssistantChat((prev) => [...prev, { role: "assistant", content: data.answer }]);
+
+				// Read output aloud if user submitted via voice query — use detected language + female voice
+				if (isVoice && data.answer) {
+					speakText(data.answer, lang.bcp47, lang.iso);
+				}
+
+				if (data.open_attachment_id) {
+					setPreviewAttachmentId(data.open_attachment_id);
+				}
+			} else {
+				throw new Error("Assistant response failed");
+			}
+		} catch (err: any) {
+			setAssistantChat((prev) => [
+				...prev,
+				{
+					role: "assistant",
+					content: `I'm sorry, I encountered an error searching this history: ${err.message}`,
+				},
+			]);
+		} finally {
+			setAssistantStatus("idle");
+		}
+	};
+
+	const handleAssistantSubmit = async (e?: React.FormEvent) => {
+		if (e) e.preventDefault();
+		if (!assistantQuery.trim() || !token || !selectedPatientId) return;
+
+		const query = assistantQuery;
+		setAssistantQuery("");
+		await submitAssistantQuery(query, false);
+	};
+
+	// Voice Query Recording Handler
+	const startRecording = async () => {
+		try {
+			const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+			const mediaRecorder = new MediaRecorder(s);
+			mediaRecorderRef.current = mediaRecorder;
+			audioChunksRef.current = [];
+
+			// --- Real-time pitch analyser via Web Audio API ---
+			const audioCtx = new AudioContext();
+			audioContextRef.current = audioCtx;
+			const source = audioCtx.createMediaStreamSource(s);
+			const analyser = audioCtx.createAnalyser();
+			analyser.fftSize = 64; // 32 frequency bins — lightweight
+			analyser.smoothingTimeConstant = 0.75;
+			source.connect(analyser);
+			analyserRef.current = analyser;
+
+			const freqData = new Uint8Array(analyser.frequencyBinCount);
+			const NUM_BARS = 10;
+
+			const loop = () => {
+				analyser.getByteFrequencyData(freqData);
+				// Sample 10 evenly-spaced bins from the lower half (voice freq range)
+				const bars: number[] = [];
+				const step = Math.floor(freqData.length / NUM_BARS);
+				for (let i = 0; i < NUM_BARS; i++) {
+					const raw = freqData[i * step] ?? 0;
+					// Normalise 0-255 → 5-100 (minimum 5% so bars are always visible)
+					bars.push(Math.max(5, Math.round((raw / 255) * 100)));
+				}
+				setPitchBars(bars);
+				rafRef.current = requestAnimationFrame(loop);
+			};
+			rafRef.current = requestAnimationFrame(loop);
+			// ---------------------------------------------------
+
+			mediaRecorder.ondataavailable = (event) => {
+				if (event.data.size > 0) {
+					audioChunksRef.current.push(event.data);
+				}
+			};
+
+			mediaRecorder.onstop = async () => {
+				const audioBlob = new Blob(audioChunksRef.current, { type: "audio/wav" });
+				s.getTracks().forEach((track) => track.stop());
+
+				setAssistantStatus("transcribing");
+
+				const formData = new FormData();
+				formData.append("audio", audioBlob, "query.wav");
+				formData.append("language", "en");
+
+				try {
+					const transRes = await fetch(`${BACKEND_HTTP}/api/assistant/transcribe`, {
+						method: "POST",
+						body: formData,
+					});
+
+					if (transRes.ok) {
+						const transData = await transRes.json();
+						if (transData.query && transData.query.trim()) {
+							await submitAssistantQuery(transData.query, true);
+						} else {
+							setAssistantStatus("idle");
+						}
+					} else {
+						setAssistantStatus("idle");
+					}
+				} catch (err) {
+					console.error("Transcription upload failed", err);
+					setAssistantStatus("idle");
+				}
+			};
+
+			mediaRecorder.start();
+			setIsRecording(true);
+			setAssistantStatus("listening");
+		} catch (err) {
+			console.error("Mic permissions blocked", err);
+		}
+	};
+
+	const stopRecording = () => {
+		// Stop rAF loop and close audio context
+		if (rafRef.current !== null) {
+			cancelAnimationFrame(rafRef.current);
+			rafRef.current = null;
+		}
+		if (audioContextRef.current) {
+			audioContextRef.current.close();
+			audioContextRef.current = null;
+		}
+		analyserRef.current = null;
+		setPitchBars(Array(10).fill(10));
+
+		if (mediaRecorderRef.current && isRecording) {
+			mediaRecorderRef.current.stop();
+			setIsRecording(false);
+		}
+	};
+
+	// WebRTC consult controls
+	const handleStartVideoConsult = async () => {
+		if (videoCallActive) {
+			// End call
+			setVideoCallActive(false);
+			if (localStream) {
+				localStream.getTracks().forEach((track) => track.stop());
+				setLocalStream(null);
+			}
+		} else {
+			// Start call
+			try {
+				const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+				setLocalStream(s);
+				setVideoCallActive(true);
+			} catch (err) {
+				console.error("Camera access failed", err);
+			}
+		}
+	};
+
+	const handleToggleMic = () => {
+		if (localStream) {
+			const track = localStream.getAudioTracks()[0];
+			if (track) {
+				track.enabled = !track.enabled;
+				setMicOn(track.enabled);
+			}
+		}
+	};
+
+	const handleToggleCam = () => {
+		if (localStream) {
+			const track = localStream.getVideoTracks()[0];
+			if (track) {
+				track.enabled = !track.enabled;
+				setCamOn(track.enabled);
+			}
+		}
+	};
+
+	if (!mounted) {
+		return (
+			<div className="min-h-screen flex items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.2em] text-xs">
+				Loading TrueVoice Workspace...
+			</div>
+		);
+	}
+
+	return (
+		<div className="min-h-screen flex flex-col bg-white text-neutral-900 relative overflow-hidden">
+			<DotPattern
+				className={cn(
+					"[mask-image:radial-gradient(ellipse_at_top,white_30%,transparent_70%)]",
+					"text-neutral-200/60"
+				)}
+				width={26}
+				height={26}
+				cr={0.8}
+			/>
+
+			{/* Header */}
+			<header className="relative z-40 border-b border-neutral-100 bg-white/85 backdrop-blur-sm px-6 py-4 flex items-center justify-between">
+				<div className="flex items-center gap-6 min-w-0">
+					<Link href="/" className="flex items-center gap-2 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
+						<span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
+							<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
+						</span>
+						<span className="text-orange-500">TRUE</span>
+						<span className="text-neutral-900 -ml-2">VOICE</span>
+					</Link>
+					<span className="h-4 w-px bg-neutral-200 shrink-0 hidden md:block" />
+					{doctorProfile && (
+						<div className="text-[10px] font-bold tracking-wider uppercase text-neutral-500 bg-neutral-50 border border-neutral-200/60 rounded-full px-3 py-1 flex items-center gap-1.5 shrink-0 hidden md:flex">
+							<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+							<span className="font-['Space_Grotesk'] text-neutral-700">
+								{doctorProfile.name?.toLowerCase().startsWith("dr") ? doctorProfile.name : `Dr. ${doctorProfile.name}`}
+							</span>
+						</div>
+					)}
+				</div>
+
+				<div className="flex items-center gap-2 sm:gap-4 shrink-0">
+					<button
+						onClick={handleGenerateLink}
+						className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+					>
+						Generate Patient Link
+					</button>
+
+					<button
+						onClick={handleLogout}
+						className="rounded-lg bg-neutral-950 text-white px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap"
+					>
+						Sign Out
+					</button>
+				</div>
+			</header>
+
+			{/* Pre-screening Link Modal */}
+			{linkToken && (
+				<div className="fixed inset-0 left-0 top-0 w-screen h-screen z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm p-4">
+					<div className="bg-white border border-neutral-200 rounded-xl p-6 max-w-md w-full shadow-lg">
+						<h3 className="text-lg font-bold font-['Space_Grotesk'] mb-2">Shareable Pre-Screening Link</h3>
+						<p className="text-xs text-neutral-500 mb-4">
+							Send this unguessable private link to the patient. They can complete their pre-screening checkup immediately without traditional signup.
+						</p>
+						<div className="space-y-4">
+							<input
+								type="text"
+								readOnly
+								value={`${origin}/pre-screening/${linkToken}`}
+								className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs font-mono select-all bg-neutral-50 focus:outline-none"
+							/>
+							<div className="flex justify-end gap-2 border-t border-neutral-100 pt-4">
+								<button
+									onClick={() => setLinkToken(null)}
+									className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors"
+								>
+									Close
+								</button>
+								<button
+									onClick={() => {
+										const url = `${window.location.origin}/pre-screening/${linkToken}`;
+										copyToClipboard(url);
+										setCopiedModalLink(true);
+										setTimeout(() => setCopiedModalLink(false), 2000);
+									}}
+									className="rounded-lg bg-neutral-950 text-white px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors min-w-[90px]"
+								>
+									{copiedModalLink ? "Copied!" : "Copy Link"}
+								</button>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* Main Grid */}
+			<div className="flex-1 grid grid-cols-1 lg:grid-cols-[280px_1fr] overflow-hidden min-h-0">
+				{/* Sidebar: Patient List */}
+				<aside className={cn("border-r border-neutral-100 bg-neutral-50/40 p-5 flex flex-col gap-4 overflow-y-auto z-10", selectedPatientId ? "hidden lg:flex" : "flex")}>
+					<span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-400">
+						Patient Pre-screenings
+					</span>
+
+					{patients.length === 0 ? (
+						<div className="text-xs text-neutral-400 text-center py-8">
+							No patient entries yet. Use the share button above to generate a link.
+						</div>
+					) : (
+						<div className="space-y-2">
+							{patients.map((p) => {
+								const active = selectedPatientId === p.id;
+								return (
+									<div
+										key={p.id}
+										onClick={() => setSelectedPatientId(p.id)}
+										className={cn(
+											"cursor-pointer rounded-xl border p-4 transition-all duration-200",
+											active
+												? "border-orange-500 bg-orange-50/20"
+												: "border-neutral-200/60 bg-white hover:border-neutral-300"
+										)}
+									>
+										<div className="font-semibold text-sm text-neutral-900">{p.patient_name}</div>
+										<div className="flex items-center justify-between mt-2 text-[10px]">
+											<span className="font-mono text-neutral-400 uppercase tracking-wider">
+												{p.condition_category || "General Checkup"}
+											</span>
+											<span className="text-neutral-500 font-semibold">
+												{p.access_status === "accepted" ? (
+													<span className="text-emerald-500">Authorized</span>
+												) : p.access_status === "pending" ? (
+													<span className="text-amber-500">Pending</span>
+												) : (
+													<span className="text-red-500">No Access</span>
+												)}
+											</span>
+										</div>
+									</div>
+								);
+							})}
+						</div>
+					)}
+				</aside>
+
+				{/* Main Content Area */}
+				<main className={cn("flex flex-col min-w-0 overflow-y-auto relative z-10", selectedPatientId ? "flex" : "hidden lg:flex")}>
+					{!selectedPatientId ? (
+						<div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-neutral-400">
+							<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+								<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+								<circle cx="9" cy="7" r="4" />
+								<path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+								<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+							</svg>
+							<span className="mt-3 font-semibold text-sm text-neutral-500">No Patient Selected</span>
+							<p className="text-xs text-neutral-400 max-w-[260px] mt-1.5 leading-relaxed">
+								Select a patient pre-screening history from the sidebar to review the timeline, clinical features, and consult.
+							</p>
+						</div>
+					) : loading ? (
+						<div className="flex-1 flex items-center justify-center">
+							<div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400 flex items-center gap-1">
+								Retrieving pre-screening records
+								<span className="flex gap-1 items-center pl-1">
+									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+								</span>
+							</div>
+						</div>
+					) : selectedHistory && !selectedHistory.access_granted ? (
+						/* Minimal information with access request flow */
+						<div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+							<button
+								onClick={() => setSelectedPatientId(null)}
+								className="lg:hidden inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500 hover:text-neutral-900 mb-6 border border-neutral-200 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap"
+							>
+								← Back to Patients
+							</button>
+							<span className="text-neutral-400 font-bold uppercase tracking-wider text-[10px] mb-2">
+								Consent Required
+							</span>
+							<h3 className="text-xl font-bold font-['Space_Grotesk'] text-neutral-900 mb-1">
+								Access to {selectedHistory.patient_name}'s Record is Protected
+							</h3>
+							<p className="text-xs text-neutral-500 max-w-sm mt-1 mb-6 leading-relaxed">
+								To protect patient privacy, you must request permission to view clinical transcripts, speech biomarkers, and reports. The patient will accept the request on their page.
+							</p>
+
+							{selectedHistory.access_status === "pending" ? (
+								<button
+									disabled
+									className="rounded-lg bg-amber-500/10 text-amber-600 border border-amber-200 px-6 py-2.5 text-xs font-bold uppercase tracking-wider"
+								>
+									Access Request Pending Acceptance
+								</button>
+							) : (
+								<button
+									onClick={() => handleRequestAccess(selectedHistory.id)}
+									className="rounded-lg bg-neutral-950 text-white px-6 py-2.5 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+								>
+									Send Access Request
+								</button>
+							)}
+						</div>
+					) : selectedHistory ? (
+						/* Full patient pre-screening workspace */
+						<div className="flex-1 flex flex-col min-h-0">
+							{/* Patient Header Details */}
+							<div className="border-b border-neutral-100 bg-neutral-50/30 px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+								<div>
+									<button
+										onClick={() => setSelectedPatientId(null)}
+										className="lg:hidden inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500 hover:text-neutral-900 mb-3 border border-neutral-200 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap"
+									>
+										← Back to Patients
+									</button>
+
+									{isEditingPatient ? (
+										<form id="edit-patient-form" onSubmit={handleUpdatePatientProfile} className="flex flex-wrap items-end gap-3 mt-1.5">
+											<div>
+												<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
+													Edit Patient Name
+												</label>
+												<input
+													type="text"
+													required
+													value={editPatientName}
+													onChange={(e) => setEditPatientName(e.target.value)}
+													className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[180px]"
+												/>
+											</div>
+											<div>
+												<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
+													Update Aadhaar ID
+												</label>
+												<input
+													type="text"
+													value={editPatientAadhaar}
+													onChange={(e) => setEditPatientAadhaar(e.target.value.replace(/\D/g, "").slice(0, 12))}
+													placeholder="12-digit number"
+													className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[150px]"
+												/>
+											</div>
+										</form>
+									) : (
+										<div className="space-y-1 text-left">
+											<div className="flex items-center gap-2.5">
+												<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900 tracking-tight leading-none">
+													{selectedHistory.patient_name}
+												</h2>
+												<span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200/50 shrink-0">
+													<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+													Authorized
+												</span>
+											</div>
+											<div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[10px] text-neutral-500 font-medium font-mono">
+												<span className="flex items-center gap-1">
+													<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+														<path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+													</svg>
+													<span>Topic: {selectedHistory.condition_category || "General Checkup"}</span>
+												</span>
+												<span className="text-neutral-300 hidden sm:inline">·</span>
+												<span className="flex items-center gap-1">
+													<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+														<path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+													</svg>
+													<span>
+														Updated: {new Date(selectedHistory.last_update).toLocaleDateString()} at {new Date(selectedHistory.last_update).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+													</span>
+												</span>
+											</div>
+										</div>
+									)}
+								</div>
+
+								<div className="flex items-center gap-2">
+									{isEditingPatient ? (
+										<>
+											<button
+												type="submit"
+												form="edit-patient-form"
+												className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap"
+											>
+												Save Details
+											</button>
+											<button
+												type="button"
+												onClick={() => {
+													setIsEditingPatient(false);
+													setEditPatientName(selectedHistory.patient_name || "");
+												}}
+												className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+											>
+												Cancel
+											</button>
+										</>
+									) : (
+										<>
+											<button
+												onClick={handleCopyPatientLink}
+												className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+											>
+												{copiedLink ? (
+													<>
+														<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" className="text-emerald-500">
+															<polyline points="20 6 9 17 4 12" />
+														</svg>
+														<span className="text-emerald-600">Copied!</span>
+													</>
+												) : (
+													<>
+														<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+															<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+															<path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+														</svg>
+														<span>Copy Link</span>
+													</>
+												)}
+											</button>
+											<button
+												onClick={() => setIsEditingPatient(true)}
+												className="rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+											>
+												Edit Profile
+											</button>
+											<button
+												onClick={handleStartVideoConsult}
+												className={cn(
+													"inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
+													videoCallActive
+														? "bg-red-500 text-white hover:bg-red-600"
+														: "bg-orange-500 text-white hover:bg-orange-600"
+												)}
+											>
+												{videoCallActive ? "Disconnect Consult" : "Start Video Consult"}
+											</button>
+										</>
+									)}
+								</div>
+							</div>
+
+							{/* Video Consult Box */}
+							{videoCallActive && (
+								<div className="border-b border-neutral-100 bg-neutral-900">
+									<ClinicianVideoPanel
+										selfStream={localStream}
+										peerStream={videoState.remoteStream}
+										peerPresent={videoState.peerPresent}
+										signalingConnected={videoState.signalingConnected}
+										peerConnected={videoState.peerConnected}
+										micOn={micOn}
+										camOn={camOn}
+										camAvailable={true}
+										onToggleMic={handleToggleMic}
+										onToggleCam={handleToggleCam}
+									/>
+								</div>
+							)}
+
+							{/* Tab Navigation */}
+							<div className="border-b border-neutral-100 px-6 flex items-center gap-6">
+								{([
+									{ id: "timeline", label: "Timeline & Observations" },
+									{ id: "prescribe", label: "Prescribe Medicine" },
+									{ id: "assistant", label: `${ASSISTANT_NAME}` },
+								] as const).map((tab) => {
+									const active = activeTab === tab.id;
+									return (
+										<button
+											key={tab.id}
+											onClick={() => setActiveTab(tab.id)}
+											className={cn(
+												"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all",
+												active ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
+											)}
+										>
+											{tab.label}
+										</button>
+									);
+								})}
+							</div>
+
+							{/* Workspace Panel */}
+							<div className="flex-1 p-6 overflow-y-auto">
+								{activeTab === "timeline" && (
+									<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+										{/* Timeline & Symptoms */}
+										<div className="lg:col-span-2 space-y-6">
+											<div>
+												<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-4">
+													Structured Timeline
+												</h3>
+												{(!selectedHistory.timeline || selectedHistory.timeline.length === 0) ? (
+													<div className="text-xs text-neutral-400 p-4 border border-dashed border-neutral-200 rounded-xl text-center">
+														No timeline events parsed yet.
+													</div>
+												) : (
+													<div className="relative border-l border-neutral-100 pl-4 space-y-4">
+														{selectedHistory.timeline.map((item: any, i: number) => (
+															<div key={item.id || i} className="relative">
+																{/* Dot */}
+																<span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full bg-orange-500 ring-4 ring-white" />
+																<div className="text-[10px] font-mono text-neutral-400">
+																	{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+																</div>
+																<p className="mt-1 text-sm font-medium text-neutral-800 leading-relaxed">
+																	"{item.transcript}"
+																</p>
+																{item.symptom && (
+																	<div className="mt-1.5 flex flex-wrap gap-2">
+																		<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																			Symptom: {item.symptom}
+																		</span>
+																		{item.severity && (
+																			<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																				Severity: {item.severity}/10
+																			</span>
+																		)}
+																		{item.temperature && (
+																			<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																				Temp: {item.temperature}°C
+																			</span>
+																		)}
+																	</div>
+																)}
+															</div>
+														))}
+													</div>
+												)}
+											</div>
+
+											{/* AI Pre-Consultation Summary Report */}
+											{selectedHistory.report && (
+												<div className="border border-neutral-200/80 rounded-xl p-5 bg-neutral-50/20">
+													<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
+														Clinical Pre-Consult Report Summary
+													</h3>
+													<div className="prose prose-xs max-w-none text-xs text-neutral-700 leading-relaxed font-sans whitespace-pre-line">
+														{selectedHistory.report}
+													</div>
+												</div>
+											)}
+										</div>
+
+										{/* Voice Biomarkers & Attachments */}
+										<div className="space-y-6">
+											{/* Voice Signals */}
+											<div>
+												<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
+													Vocal Signals observations
+												</h3>
+												{selectedHistory.timeline && selectedHistory.timeline.length > 0 && selectedHistory.timeline[selectedHistory.timeline.length - 1].voice_signal ? (
+													(() => {
+														const signal = selectedHistory.timeline[selectedHistory.timeline.length - 1].voice_signal;
+														return (
+															<div className="border border-neutral-200/80 rounded-xl p-4 bg-white space-y-4">
+																<div className="grid grid-cols-3 gap-2 text-center">
+																	<div className="p-2 border border-neutral-100 rounded-lg">
+																		<div className="text-[9px] font-mono uppercase text-neutral-400">Arousal</div>
+																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																			{signal.arousal > 0.6 ? "HIGH" : signal.arousal < 0.4 ? "LOW" : "MEDIUM"}
+																		</div>
+																	</div>
+																	<div className="p-2 border border-neutral-100 rounded-lg">
+																		<div className="text-[9px] font-mono uppercase text-neutral-400">Valence</div>
+																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																			{signal.valence > 0.6 ? "HIGH" : signal.valence < 0.4 ? "LOW" : "MEDIUM"}
+																		</div>
+																	</div>
+																	<div className="p-2 border border-neutral-100 rounded-lg">
+																		<div className="text-[9px] font-mono uppercase text-neutral-400">Dominance</div>
+																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																			{signal.dominance > 0.6 ? "HIGH" : signal.dominance < 0.4 ? "LOW" : "MEDIUM"}
+																		</div>
+																	</div>
+																</div>
+
+																<div className="space-y-2 text-xs">
+																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																		<span className="text-neutral-400">RMS Vocal Energy</span>
+																		<span className="font-bold text-neutral-700">{signal.energy > 0.15 ? "HIGH" : "LOW"}</span>
+																	</div>
+																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																		<span className="text-neutral-400">Pitch Variation</span>
+																		<span className="font-bold text-neutral-700">{signal.pitch.toFixed(0)} Hz</span>
+																	</div>
+																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																		<span className="text-neutral-400">Speaking Rate</span>
+																		<span className="font-bold text-neutral-700">{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}</span>
+																	</div>
+																	<div className="flex justify-between">
+																		<span className="text-neutral-400">Pause Frequency</span>
+																		<span className="font-bold text-neutral-700">{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}</span>
+																	</div>
+																</div>
+															</div>
+														);
+													})()
+												) : (
+													<div className="text-xs text-neutral-400 p-4 border border-dashed border-neutral-200 rounded-xl text-center">
+														Awaiting vocal biomarker reading.
+													</div>
+												)}
+											</div>
+
+											{/* Attachments grid */}
+											<div>
+												<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
+													Uploaded Medical Records
+												</h3>
+												{(!selectedHistory.attachments || selectedHistory.attachments.length === 0) ? (
+													<div className="text-xs text-neutral-400 p-4 border border-dashed border-neutral-200 rounded-xl text-center">
+														No attachments uploaded.
+													</div>
+												) : (
+													<div className="grid grid-cols-2 gap-3">
+														{selectedHistory.attachments.map((file: any) => (
+															<div
+																key={file.id}
+																onClick={() => setPreviewAttachmentId(file.id)}
+																className="cursor-pointer border border-neutral-200 rounded-xl p-3 bg-white hover:border-neutral-400 transition-colors flex flex-col justify-between h-28"
+															>
+																<div>
+																	<span className="bg-neutral-100 rounded text-[8px] font-bold text-neutral-500 uppercase px-1.5 py-0.5">
+																		{file.type}
+																	</span>
+																	<p className="mt-2 text-xs font-semibold text-neutral-800 line-clamp-2 leading-tight">
+																		{file.original_name}
+																	</p>
+																</div>
+																<span className="text-[9px] font-mono text-neutral-400 mt-1 block">
+																	{new Date(file.uploaded_at).toLocaleDateString()}
+																</span>
+															</div>
+														))}
+													</div>
+												)}
+											</div>
+
+											{/* Prescribed Medicines */}
+											<div className="border-t border-neutral-100 pt-5">
+												<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
+													Prescribed Medicines
+												</h3>
+												{(!selectedHistory.prescriptions || selectedHistory.prescriptions.length === 0) ? (
+													<div className="text-xs text-neutral-400 p-4 border border-dashed border-neutral-200 rounded-xl text-center">
+														No medicines prescribed yet.
+													</div>
+												) : (
+													<div className="space-y-3">
+														{selectedHistory.prescriptions.map((presc: any) => (
+															<div key={presc.id} className="border border-neutral-200 rounded-xl p-3 bg-white space-y-2">
+																<div className="flex justify-between items-start">
+																	<div className="min-w-0 flex-1 pr-2">
+																		<span className="font-bold text-neutral-800 text-xs block truncate">{presc.medicine_name}</span>
+																		{presc.generic_name && (
+																			<span className="text-[10px] text-neutral-400 block truncate">{presc.generic_name}</span>
+																		)}
+																	</div>
+																	<span className={cn(
+																		"text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0",
+																		presc.status === "active" 
+																			? "bg-emerald-50 text-emerald-700 border-emerald-100" 
+																			: "bg-neutral-50 text-neutral-500 border-neutral-100"
+																	)}>
+																		{presc.status}
+																	</span>
+																</div>
+																<div className="text-[10px] text-neutral-600 bg-neutral-50 rounded-lg p-2 font-mono space-y-1">
+																	<div>
+																		<span className="text-neutral-400 font-sans">Dose:</span> {presc.dose}
+																	</div>
+																	<div>
+																		<span className="text-neutral-400 font-sans">Freq:</span> {presc.frequency}
+																	</div>
+																	<div>
+																		<span className="text-neutral-400 font-sans">Dur:</span> {presc.duration} ({presc.timing_instruction})
+																	</div>
+																	{presc.notes && (
+																		<div className="border-t border-neutral-200/50 pt-1 mt-1 text-[9px] italic text-neutral-500 font-sans">
+																			Note: {presc.notes}
+																		</div>
+																	)}
+																</div>
+																<div className="text-[9px] text-neutral-400 font-mono flex justify-between">
+																	<span>Prescribed</span>
+																	<span>{new Date(presc.created_at).toLocaleDateString()}</span>
+																</div>
+															</div>
+														))}
+													</div>
+												)}
+											</div>
+										</div>
+									</div>
+								)}
+
+								{activeTab === "prescribe" && (
+									<div className="max-w-2xl bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm">
+										<h3 className="text-lg font-bold font-['Space_Grotesk'] mb-2">Create New Prescription</h3>
+										<p className="text-xs text-neutral-500 mb-6">
+											Search for a branded medicine to prescribe. TrueVoice will display pricing information and compare it with the cheaper generic equivalents.
+										</p>
+
+										{prescSuccess && (
+											<div className="mb-4 p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-xl text-xs font-semibold">
+												Prescription created successfully and updated in patient history.
+											</div>
+										)}
+
+										<form onSubmit={handleAddPrescription} className="space-y-4">
+											{/* Search medicine */}
+											<div>
+												<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+													Search Medicine Name
+												</label>
+												<div className="relative">
+													<input
+														type="text"
+														value={medSearchQuery}
+														onChange={(e) => {
+															setMedSearchQuery(e.target.value);
+															if (selectedMed && selectedMed.name !== e.target.value) {
+																setSelectedMed(null);
+															}
+														}}
+														className="w-full rounded-lg border border-neutral-200 pl-3.5 pr-12 py-2 text-sm focus:border-neutral-900 focus:outline-none bg-white"
+														placeholder="Search by brand name or generic (e.g. Calpol, Dolo)..."
+													/>
+													{isSearchingMeds && (
+														<div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex gap-1 items-center">
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+														</div>
+													)}
+												</div>
+
+												{/* Autocomplete list */}
+												{medSearchResults.length > 0 && (
+													<div className="border border-neutral-200/80 rounded-lg max-h-48 overflow-y-auto overflow-x-hidden mt-2 divide-y divide-neutral-50 bg-white">
+														{medSearchResults.map((med) => (
+															<div
+																key={med.id}
+																onClick={() => {
+																	setSelectedMed(med);
+																	setMedSearchResults([]);
+																	setMedSearchQuery(med.name);
+																}}
+																className="p-3 text-xs hover:bg-neutral-50 cursor-pointer flex items-center justify-between gap-4"
+															>
+																<div className="flex-1 min-w-0 pr-2 text-left">
+																	<span className="font-bold text-neutral-800 block truncate">{med.name}</span>
+																	<span className="text-neutral-400 text-[10px] block truncate">
+																		{med.generic_name} · {med.strength} · {med.form}
+																	</span>
+																</div>
+																<span className="font-mono text-neutral-600 font-semibold shrink-0">
+																	₹{med.estimated_price.toFixed(2)}
+																</span>
+															</div>
+														))}
+													</div>
+												)}
+											</div>
+
+											{/* Price lookup and generic alternatives comparator */}
+											{selectedMed && (
+												<div className="p-4 bg-orange-50/15 border border-orange-200/50 rounded-xl text-xs space-y-3">
+													<div className="flex justify-between font-semibold">
+														<span className="text-neutral-500">Selected Brand:</span>
+														<span className="text-neutral-900">{selectedMed.name} (₹{selectedMed.estimated_price.toFixed(2)})</span>
+													</div>
+													{selectedMed.generic_equivalent ? (
+														<button
+															type="button"
+															onClick={() => {
+																setSelectedMed({
+																	id: "generic-" + selectedMed.id,
+																	name: selectedMed.generic_equivalent.name,
+																	generic_name: selectedMed.generic_name,
+																	strength: selectedMed.strength,
+																	form: selectedMed.form,
+																	brand_name: "Jan Aushadhi",
+																	estimated_price: selectedMed.generic_equivalent.estimated_price,
+																	generic_equivalent: null
+																});
+																setMedSearchQuery(selectedMed.generic_equivalent.name);
+															}}
+															className="w-full text-left flex justify-between items-center text-xs p-2.5 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 rounded-lg border border-emerald-200/35 transition-colors cursor-pointer group"
+														>
+															<div className="min-w-0 flex-1 pr-2">
+																<span className="font-bold block flex items-center gap-1.5">
+																	Cheaper Generic Alternative:
+																	<span className="text-[8px] font-bold uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded group-hover:bg-emerald-700 transition-colors">
+																		Use Generic
+																	</span>
+																</span>
+																<span className="text-neutral-500 block truncate">{selectedMed.generic_equivalent.name} ({selectedMed.generic_name})</span>
+															</div>
+															<span className="font-mono font-bold text-sm shrink-0">₹{selectedMed.generic_equivalent.estimated_price.toFixed(2)}</span>
+														</button>
+													) : (
+														<div className="text-[10px] text-neutral-400 font-medium">
+															Jan Aushadhi generic alternative comparison not found. This is a generic drug or outside seeded list.
+														</div>
+													)}
+												</div>
+											)}
+
+											<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+												<div>
+													<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+														Strength & Form
+													</label>
+													<input
+														type="text"
+														readOnly
+														value={selectedMed ? `${selectedMed.strength} ${selectedMed.form}` : ""}
+														className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm bg-neutral-50 focus:outline-none"
+														placeholder="Strength and form auto-filled"
+													/>
+												</div>
+
+												<div>
+													<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+														Dosage
+													</label>
+													<input
+														type="text"
+														required
+														value={dose}
+														onChange={(e) => setDose(e.target.value)}
+														className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+														placeholder="e.g. 1 tablet, 5ml"
+													/>
+												</div>
+											</div>
+
+											<div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+												<div>
+													<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+														Frequency
+													</label>
+													<select
+														value={frequency}
+														onChange={(e) => setFrequency(e.target.value)}
+														className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none bg-white"
+													>
+														<option>Once daily</option>
+														<option>Twice daily</option>
+														<option>Three times daily</option>
+														<option>Every 8 hours</option>
+														<option>As needed (SOS)</option>
+													</select>
+												</div>
+
+												<div>
+													<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+														Duration
+													</label>
+													<select
+														value={duration}
+														onChange={(e) => setDuration(e.target.value)}
+														className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none bg-white"
+													>
+														<option>3 days</option>
+														<option>5 days</option>
+														<option>7 days</option>
+														<option>10 days</option>
+														<option>14 days</option>
+														<option>Continuous</option>
+													</select>
+												</div>
+
+												<div>
+													<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+														Timing Instructions
+													</label>
+													<select
+														value={instruction}
+														onChange={(e) => setInstruction(e.target.value)}
+														className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none bg-white"
+													>
+														<option>After food</option>
+														<option>Before food</option>
+														<option>With food</option>
+														<option>Empty stomach</option>
+														<option>Before bedtime</option>
+													</select>
+												</div>
+											</div>
+
+											<div>
+												<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
+													Additional Instructions / Notes
+												</label>
+												<input
+													type="text"
+													value={notes}
+													onChange={(e) => setNotes(e.target.value)}
+													className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+													placeholder="Optional notes or warning instructions..."
+												/>
+											</div>
+
+											<button
+												type="submit"
+												disabled={!selectedMed}
+												className="w-full rounded-lg bg-neutral-950 text-white py-2.5 text-[11px] font-bold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors"
+											>
+												Confirm and Save Prescription
+											</button>
+										</form>
+									</div>
+								)}
+
+								{activeTab === "assistant" && (
+									/* Conversational grounding Siri-like TrueVoice AI Assistant */
+									<div className="flex flex-col border border-neutral-200/80 rounded-2xl h-[500px] bg-white overflow-hidden shadow-sm">
+										{/* Assistant Header */}
+										<div className="bg-neutral-50 border-b border-neutral-100 px-4 py-3 flex items-center justify-between">
+											<div className="flex items-center gap-2">
+												<span className="relative flex h-2 w-2">
+													<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
+													<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
+												</span>
+												<span className="text-xs font-bold font-['Space_Grotesk'] text-neutral-700">
+													{ASSISTANT_NAME} (Active Context: {selectedHistory.patient_name})
+												</span>
+											</div>
+											<span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest bg-neutral-100 px-1.5 py-0.5 rounded">
+												Grounded RAG Mode
+											</span>
+										</div>
+
+										{/* Chat List */}
+										<div className="flex-1 p-4 overflow-y-auto space-y-3 text-xs">
+											{assistantChat.map((msg, i) => (
+												<div
+													key={i}
+													className={cn(
+														"flex w-full",
+														msg.role === "user" ? "justify-end" : "justify-start"
+													)}
+												>
+													<span
+														className={cn(
+															"w-fit max-w-[75%] rounded-2xl px-3 py-1.5 leading-relaxed break-words text-[11px]",
+															msg.role === "user"
+																? "bg-orange-500 text-white font-medium"
+																: "bg-neutral-100 text-neutral-800"
+														)}
+													>
+														{msg.content}
+													</span>
+												</div>
+											))}
+										</div>
+
+										{/* Chat Inputs */}
+										<form onSubmit={handleAssistantSubmit} className="border-t border-neutral-100 p-3 flex items-center gap-2 bg-neutral-50/50">
+											{assistantStatus === "listening" ? (
+												<div className="flex-1 flex items-center justify-between bg-orange-50/20 border border-orange-200/50 rounded-lg px-3.5 py-2 h-[34px] overflow-hidden">
+													<span className="text-[10px] font-bold text-orange-600 uppercase tracking-wider flex items-center gap-1.5 shrink-0 animate-pulse">
+														<span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
+														Listening
+													</span>
+													{/* Real-time pitch waveform driven by Web Audio API analyser */}
+													<div className="flex items-end gap-[3px] h-full py-0.5">
+														{pitchBars.map((pct, idx) => (
+															<div
+																key={idx}
+																className="w-[3px] rounded-full bg-orange-500 transition-all duration-75"
+																style={{
+																	height: `${pct}%`,
+																	opacity: 0.5 + pct / 200,
+																}}
+															/>
+														))}
+													</div>
+												</div>
+											) : assistantStatus === "transcribing" ? (
+												<div className="flex-1 flex items-center bg-neutral-100/50 border border-neutral-200/40 rounded-lg px-3.5 py-2 h-[34px] overflow-hidden">
+													<div className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+														Transcribing voice query
+														<span className="flex gap-0.5 items-center pl-0.5">
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+														</span>
+													</div>
+												</div>
+											) : assistantStatus === "querying" ? (
+												<div className="flex-1 flex items-center bg-neutral-100/50 border border-neutral-200/40 rounded-lg px-3.5 py-2 h-[34px] overflow-hidden">
+													<div className="text-[10px] font-mono text-neutral-500 uppercase tracking-wider flex items-center gap-1.5">
+														Searching history & generating answer
+														<span className="flex gap-0.5 items-center pl-0.5">
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+															<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+														</span>
+													</div>
+												</div>
+											) : (
+												<input
+													type="text"
+													value={assistantQuery}
+													onChange={(e) => setAssistantQuery(e.target.value)}
+													placeholder={`Ask ${ASSISTANT_NAME} (e.g. "What happened with the fever?", "Show me chest X-ray")...`}
+													className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-2 text-xs bg-white focus:outline-none"
+												/>
+											)}
+
+											<button
+												type="button"
+												onClick={isRecording ? stopRecording : startRecording}
+												disabled={assistantStatus === "transcribing" || assistantStatus === "querying"}
+												className={cn(
+													"p-2 rounded-lg transition-colors",
+													isRecording ? "bg-red-500 hover:bg-red-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200",
+													(assistantStatus === "transcribing" || assistantStatus === "querying") && "opacity-50 cursor-not-allowed"
+												)}
+												title="Record spoken query"
+											>
+												<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+													{isRecording ? (
+														<rect x="6" y="6" width="12" height="12" rx="2" />
+													) : (
+														<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v4 M8 23h8" />
+													)}
+												</svg>
+											</button>
+
+											<button
+												type="submit"
+												className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+												disabled={isRecording || assistantStatus === "transcribing" || assistantStatus === "querying" || !assistantQuery.trim()}
+											>
+												Send
+											</button>
+										</form>
+									</div>
+								)}
+							</div>
+						</div>
+					) : null}
+				</main>
+			</div>
+
+			{/* Full Attachment Preview Modal */}
+			{previewAttachmentId && selectedHistory && (
+				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
+					<div className="relative max-w-4xl w-full bg-white rounded-xl overflow-hidden flex flex-col max-h-[90vh]">
+						<div className="p-4 border-b border-neutral-100 flex items-center justify-between">
+							<span className="font-bold font-['Space_Grotesk'] text-sm">
+								{selectedHistory.attachments.find((a: any) => a.id === previewAttachmentId)?.original_name || "Attachment Viewer"}
+							</span>
+							<button
+								onClick={() => setPreviewAttachmentId(null)}
+								className="text-neutral-500 hover:text-neutral-900 font-bold text-xs"
+							>
+								Close
+							</button>
+						</div>
+						<div className="flex-1 overflow-auto bg-neutral-100 flex items-center justify-center p-4 min-h-[300px]">
+							<img
+								src={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}`}
+								alt="Medical record preview"
+								className="max-w-full max-h-[70vh] object-contain shadow"
+								onError={(e) => {
+									// Fallback display if not image
+									(e.target as HTMLElement).style.display = "none";
+									const label = document.getElementById("att-preview-fail");
+									if (label) label.style.display = "block";
+								}}
+							/>
+							<div id="att-preview-fail" style={{ display: "none" }} className="text-center p-8 text-neutral-400">
+								<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto mb-2">
+									<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+									<polyline points="14 2 14 8 20 8" />
+									<line x1="16" y1="13" x2="8" y2="13" />
+									<line x1="16" y1="17" x2="8" y2="17" />
+									<polyline points="10 9 9 9 8 9" />
+								</svg>
+								<span className="text-xs font-semibold block text-neutral-500">Document File Preview Unloadable</span>
+								<a
+									href={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}`}
+									target="_blank"
+									rel="noreferrer"
+									className="text-xs font-bold text-orange-500 hover:underline mt-2 inline-block"
+								>
+									Download File Instead
+								</a>
+							</div>
+						</div>
+					</div>
+				</div>
+			)}
+		</div>
+	);
+}
