@@ -29,9 +29,6 @@ class Room:
     eventbus: Any = None
 
     audio_distributors: dict[str, Any] = field(default_factory=dict)
-    speechmatics_tasks: dict[str, Any] = field(default_factory=dict)
-    thymia_service: Any | None = None
-    concordance_engine: Any | None = None
     peers: dict[str, Any] = field(default_factory=dict)
 
     report: dict | None = None

@@ -47,6 +47,8 @@ services:
     depends_on:
       - db
       - ai-service
+    volumes:
+      - ./storage:/root/storage
     restart: always
 
   # 4. Next.js Frontend

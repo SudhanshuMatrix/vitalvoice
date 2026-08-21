@@ -5,14 +5,17 @@ logger = logging.getLogger("truevoice.embeddings")
 
 _model = None
 
-# Eagerly load the model at import time so the first request isn't slow
-try:
-	from sentence_transformers import SentenceTransformer
-	logger.info("Pre-loading sentence-transformers/all-MiniLM-L6-v2 model at startup...")
-	_model = SentenceTransformer("all-MiniLM-L6-v2")
-	logger.info("Embedding model loaded and ready.")
-except Exception as e:
-	logger.error("Failed to pre-load sentence-transformers model: %s. Mock vectors will be used.", str(e))
+# Eagerly load the model at import time unless disabled to prevent OOM
+if not settings.disable_local_embeddings:
+	try:
+		from sentence_transformers import SentenceTransformer
+		logger.info("Pre-loading sentence-transformers/all-MiniLM-L6-v2 model at startup...")
+		_model = SentenceTransformer("all-MiniLM-L6-v2")
+		logger.info("Embedding model loaded and ready.")
+	except Exception as e:
+		logger.error("Failed to pre-load sentence-transformers model: %s. Mock vectors will be used.", str(e))
+else:
+	logger.info("Local sentence-transformers embedding model disabled (bypassed to prevent OOM). Mock fallback active.")
 
 def get_model():
 	return _model

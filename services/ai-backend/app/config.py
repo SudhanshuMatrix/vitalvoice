@@ -13,6 +13,7 @@ class Settings(BaseSettings):
 	gemini_api_key: SecretStr = SecretStr("mock-key-for-dev")
 	go_backend_url: str = "http://localhost:5000"
 	env: str = "dev"
+	disable_local_embeddings: bool = False
 	allowed_origins: Annotated[list[str], NoDecode] = Field(
 		default_factory=lambda: ["http://localhost:3000"]
 	)

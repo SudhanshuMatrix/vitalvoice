@@ -8,7 +8,6 @@ import { BACKEND_HTTP } from "@/lib/types";
 
 const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "TrueVoice Assistant";
 
-// Translations for low-literacy rural patients
 const TRANSLATIONS = {
 	en: {
 		welcome: "Welcome to TrueVoice Checkup",
@@ -135,6 +134,77 @@ export default function PatientPreScreening() {
 		};
 	}, []);
 
+	const [voiceEnabled, setVoiceEnabled] = useState(true);
+
+	const speakText = (text: string, lang: string) => {
+		if (typeof window === "undefined" || !window.speechSynthesis) return;
+		window.speechSynthesis.cancel();
+		const utterance = new SpeechSynthesisUtterance(text);
+		const langMap: Record<string, string> = {
+			en: "en-US",
+			hi: "hi-IN",
+			pa: "pa-IN",
+			bn: "bn-IN",
+			te: "te-IN",
+			mr: "mr-IN",
+			ta: "ta-IN",
+			ur: "ur-PK",
+			gu: "gu-IN",
+			kn: "kn-IN",
+			or: "or-IN",
+			ml: "ml-IN",
+			as: "as-IN",
+		};
+		utterance.lang = langMap[lang] || "en-US";
+		window.speechSynthesis.speak(utterance);
+	};
+
+	useEffect(() => {
+		if (started && aiQuestion && voiceEnabled) {
+			speakText(aiQuestion, language);
+		} else {
+			if (typeof window !== "undefined" && window.speechSynthesis) {
+				window.speechSynthesis.cancel();
+			}
+		}
+		return () => {
+			if (typeof window !== "undefined" && window.speechSynthesis) {
+				window.speechSynthesis.cancel();
+			}
+		};
+	}, [aiQuestion, started, language, voiceEnabled]);
+
+	const [historyDetails, setHistoryDetails] = useState<any>(null);
+	const [loadingDetails, setLoadingDetails] = useState(false);
+
+	const fetchPatientHistoryDetails = async (hId: string, pToken: string) => {
+		setLoadingDetails(true);
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${hId}?patient_token=${pToken}&t=${Date.now()}`);
+			if (res.ok) {
+				const data = await res.json();
+				setHistoryDetails(data);
+				// Sync chatHistory if we already have messages in history
+				if (data.messages && data.messages.length > 0) {
+					const formatted = data.messages.map((m: any) => ({
+						role: m.role,
+						content: m.content
+					}));
+					setChatHistory(formatted);
+					// Set last question as active AI question
+					const lastMsg = [...data.messages].reverse().find((m: any) => m.role === "assistant");
+					if (lastMsg) {
+						setAiQuestion(lastMsg.content);
+					}
+				}
+			}
+		} catch (err) {
+			console.error("Error fetching patient history details:", err);
+		} finally {
+			setLoadingDetails(false);
+		}
+	};
+
 	// Resolve pre-screening token on load
 	useEffect(() => {
 		if (token) {
@@ -145,6 +215,12 @@ export default function PatientPreScreening() {
 				})
 				.then((data) => {
 					setDoctorID(data.doctor_id);
+					if (data.existing) {
+						setHistoryId(data.history_id);
+						setPatientToken(token);
+						setStarted(true);
+						fetchPatientHistoryDetails(data.history_id, token);
+					}
 				})
 				.catch((err) => {
 					setError(err.message);
@@ -192,8 +268,18 @@ export default function PatientPreScreening() {
 			en: "Hello, I am your pre-screening assistant. What symptoms are you experiencing today?",
 			hi: "नमस्ते, मैं आपका प्री-स्क्रीनिंग सहायक हूँ। आज आपको क्या लक्षण महसूस हो रहे हैं?",
 			pa: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਤੁਹਾਡਾ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਤੁਹਾਨੂੰ ਕੀ ਲੱਛਣ ਮਹਿਸੂਸ ਹੋ ਰਹੇ ਹਨ?",
+			bn: "নমস্কার, আমি আপনার প্রি-স্ক্রিনিং সহকারী। আজ আপনার কী কী লক্ষণ দেখা দিচ্ছে?",
+			te: "నమస్కారం, నేను మీ ప్రీ-స్క్రీనింగ్ అసిస్టెంట్‌ని. ఈరోజు మీకు ఎలాంటి లక్షణాలు కనిపిస్తున్నాయి?",
+			mr: "नमस्कार, मी तुमचा प्री-स्क्रीनिंग सहाय्यक आहे. आज तुम्हाला कोणती लक्षणे जाणवत आहेत?",
+			ta: "வணக்கம், நான் உங்கள் முன் பரிசோதனை உதவியாளர். இன்று உங்களுக்கு என்ன அறிகுறிகள் உள்ளன?",
+			ur: "سلام، میں آپ کا پری اسکریننگ اسسٹنٹ ہوں۔ آج آپ کو کیا علامات محسوس ہو رہی ہیں؟",
+			gu: "નમસ્તે, હું તમારો પ્રી-સ્ક્રીનિંગ આસિસ્ટન્ટ છું. આજે તમને કયા લક્ષણો દેખાઈ રહ્યા છે?",
+			kn: "ನಮಸ್ಕಾರ, ನಾನು ನಿಮ್ಮ ಪ್ರಿ-ಸ್ಕ್ರೀನಿಂಗ್ ಅಸಿಸ್ಟೆಂಟ್. ಇಂದು ನಿಮಗೆ ಯಾವ ರೋಗಲಕ್ಷಣಗಳು ಕಾಣಿಸಿಕೊಳ್ಳುತ್ತಿವೆ?",
+			or: "ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ପ୍ରି-ସ୍କ୍ରିନିଂ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କଣ ସବୁ ଲକ୍ଷଣ ଅନୁଭବ ହେଉଛି?",
+			ml: "നമസ്കാരം, ഞാൻ നിങ്ങളുടെ പ്രീ-സ്ക്രീനിംഗ് അസിസ്റ്റന്റ് ആണ്. ഇന്ന് നിങ്ങൾക്ക് എന്തൊക്കെ ലക്ഷണങ്ങളാണ് ഉള്ളത്?",
+			as: "নমস্কাৰ, মই আপোনাৰ প্ৰি-স্ক্ৰীনিং সহকাৰী। আজি আপোনাৰ কি কি লক্ষণ দেখা দিছে?"
 		};
-		const greet = initialGreetings[language];
+		const greet = initialGreetings[language] || initialGreetings["en"];
 		setAiQuestion(greet);
 		setChatHistory([{ role: "assistant", content: greet }]);
 	};
@@ -269,11 +355,22 @@ export default function PatientPreScreening() {
 				});
 
 				// Let's simulate next question via LLM (could call python completions but let's mock it for local offline/resilience)
-				const nextQ = language === "pa" 
-					? "ਕੀ ਤੁਹਾਨੂੰ ਬੁਖਾਰ ਜਾਂ ਸਾਹ ਲੈਣ ਵਿੱਚ ਤਕਲੀਫ ਹੈ?" 
-					: language === "hi"
-					? "क्या आपको बुखार या सांस लेने में कठिनाई है?"
-					: "Have you had a fever or trouble breathing?";
+				const fallbackQuestions: Record<string, string> = {
+					en: "Have you had a fever or trouble breathing?",
+					hi: "क्या आपको बुखार या सांस लेने में कठिनाई है?",
+					pa: "ਕੀ ਤੁਹਾਨੂੰ ਬੁਖਾਰ ਜਾਂ ਸਾਹ ਲੈਣ ਵਿੱਚ ਤਕਲੀਫ ਹੈ?",
+					bn: "আপনার কি জ্বর বা শ্বাসকষ্টের সমস্যা হচ্ছে?",
+					te: "మీకు జ్వరం లేదా శ్వాస తీసుకోవడంలో ఇబ్బంది ఉందా?",
+					mr: "तुम्हाला ताप किंवा श्वास घेण्यास त्रास होत आहे का?",
+					ta: "உங்களுக்கு காய்ச்சல் அல்லது மூச்சு திணறல் உள்ளதா?",
+					ur: "کیا آپ کو بخار یا سانس لینے میں دشواری ہے؟",
+					gu: "શું તમને તાવ કે શ્વાસ લેવામાં તકલીફ છે?",
+					kn: "ನಿಮಗೆ ಜ್ವರ ಅಥವಾ ಉಸಿರಾಟದ ತೊಂದರೆ ಇದೆಯೇ?",
+					or: "ଆପଣଙ୍କର ଜ୍ୱର କିମ୍ବା ଶ୍ୱାસକ୍ରିୟାରେ କଷ୍ଟ ହେଉଛି କି?",
+					ml: "നിങ്ങൾക്ക് പനിയോ ശ്വാസതടസ്സമോ ഉണ്ടോ?",
+					as: "আপোনাৰ জ্বৰ বা উশাহ লোৱাত কষ্ট হৈছে নেকি?"
+				};
+				const nextQ = fallbackQuestions[language] || fallbackQuestions["en"];
 				
 				await fetch(`${BACKEND_HTTP}/api/histories/${currentHistoryId}/messages`, {
 					method: "POST",
@@ -284,6 +381,10 @@ export default function PatientPreScreening() {
 				setAiQuestion(nextQ);
 				setChatHistory((prev) => [...prev, { role: "assistant", content: nextQ }]);
 				setPatientAnswerText("");
+			}
+
+			if (currentHistoryId && currentPatientToken) {
+				fetchPatientHistoryDetails(currentHistoryId, currentPatientToken);
 			}
 		} catch (err: any) {
 			console.error(err);
@@ -375,24 +476,15 @@ export default function PatientPreScreening() {
 	const handleConsentResponse = async (accept: boolean) => {
 		if (!historyId || !patientToken) return;
 		try {
-			// Pull active requests from database for this history
 			const listRes = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}?patient_token=${patientToken}`);
 			if (listRes.ok) {
-				// Accept access request
-				// In our prototype, since doctor list shows pending requests,
-				// we query access_requests table in Go to accept/decline.
-				// Since we know the schema has AcceptAccess handlers:
-				// POST /api/access-requests/{id}/accept
-				// Let's resolve the request ID by looking up doctor patient list or histories list.
-				// To simulate accepting access request in hackathon prototype cleanly:
-				// We can call Go endpoint with the access request ID.
-				// In histories table, we can accept the permission by sending request update.
-				// Let's make a call to accepted endpoint.
+				// Accept access request simulation
 			}
 		} catch (err) {
 			console.error(err);
 		}
 	};
+
 	const handleSaveProfile = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!historyId || !patientToken || !patientNameInput.trim()) return;
@@ -465,25 +557,35 @@ export default function PatientPreScreening() {
 						</span>
 					</div>
 
-					<div className="flex items-center gap-1 bg-neutral-100 rounded-lg p-0.5 border border-neutral-200/30">
-						{(["en", "hi", "pa"] as const).map((lang) => (
-							<button
-								key={lang}
-								onClick={() => setLanguage(lang)}
-								className={cn(
-									"px-2.5 py-1 text-[9px] font-bold uppercase rounded-md transition-all",
-									language === lang ? "bg-white text-orange-500 shadow-sm" : "text-neutral-500 hover:text-neutral-900"
-								)}
-							>
-								{lang === "pa" ? "ਪੰਜਾਬੀ" : lang === "hi" ? "हिंदी" : "EN"}
-							</button>
-						))}
+					<div className="flex items-center gap-1.5">
+						<select
+							value={language}
+							onChange={(e) => setLanguage(e.target.value as any)}
+							className="bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 text-[10px] font-bold text-neutral-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+						>
+							<option value="en">ENGLISH (EN)</option>
+							<option value="hi">हिंदी (HINDI)</option>
+							<option value="pa">ਪੰਜਾਬੀ (PUNJABI)</option>
+							<option value="bn">বাংলা (BENGALI)</option>
+							<option value="te">తెలుగు (TELUGU)</option>
+							<option value="mr">मराठी (MARATHI)</option>
+							<option value="ta">தமிழ் (TAMIL)</option>
+							<option value="ur">اردو (URDU)</option>
+							<option value="gu">ગુજરાતી (GUJARATI)</option>
+							<option value="kn">ಕನ್ನಡ (KANNADA)</option>
+							<option value="or">ଓଡ଼ିଆ (ODIA)</option>
+							<option value="ml">മലയാളം (MALAYALAM)</option>
+							<option value="as">অસમীয়া (ASSAMESE)</option>
+						</select>
 					</div>
 				</div>
 			</header>
 
 			{/* Main Screen */}
-			<div className="flex-1 flex items-center justify-center p-6 relative z-10 max-w-2xl mx-auto w-full">
+			<div className={cn(
+				"flex-1 flex items-center justify-center p-6 relative z-10 w-full mx-auto",
+				historyDetails ? "max-w-6xl" : "max-w-2xl"
+			)}>
 				{!started ? (
 					/* Intro Screen */
 					<div className="bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm text-center">
@@ -501,191 +603,363 @@ export default function PatientPreScreening() {
 						</button>
 					</div>
 				) : (
-					/* Interview screen */
-					<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm w-full flex flex-col gap-6">
-						{/* Assistant Box */}
-						<div className="bg-neutral-50 rounded-xl p-4 min-h-24 flex items-start gap-3">
-							<span className="relative flex h-2 w-2 mt-1">
-								<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
-								<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
-							</span>
-							<div>
-								<div className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest mb-1.5">
-									{ASSISTANT_NAME}
-								</div>
-								<p className="text-sm font-semibold text-neutral-800 leading-relaxed">
-									{aiQuestion}
-								</p>
-							</div>
-						</div>
-
-						{/* Audio Recording Controls */}
-						<div className="flex flex-col items-center justify-center p-4 border border-dashed border-neutral-200 rounded-xl relative">
-							{isRecording ? (
-								<div className="flex flex-col items-center gap-4">
-									<style>{`
-										@keyframes soundwave {
-											0%, 100% { height: 8px; }
-											50% { height: 32px; }
-										}
-										.voice-bar {
-											width: 4px;
-											background-color: #f97316;
-											border-radius: 9999px;
-											animation: soundwave 1.2s ease-in-out infinite;
-										}
-									`}</style>
-									{/* Bouncing Voice Waveform */}
-									<div className="flex items-end justify-center gap-1.5 h-10 mb-2">
-										<div className="voice-bar" style={{ animationDelay: "0.1s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.4s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.2s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.6s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.3s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.5s" }} />
-										<div className="voice-bar" style={{ animationDelay: "0.1s" }} />
+					/* Interview / Profile Grid */
+					<div className={cn(
+						"w-full grid gap-6 items-start",
+						historyDetails ? "grid-cols-1 md:grid-cols-3" : "grid-cols-1"
+					)}>
+						{/* Left Column: Voice Assistant */}
+						<div className={cn("flex flex-col gap-6", historyDetails ? "md:col-span-2" : "")}>
+							<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm w-full flex flex-col gap-6">
+								{/* Assistant Box */}
+								<div className="bg-neutral-50 rounded-xl p-4 min-h-24 flex items-start gap-3">
+									<span className="relative flex h-2 w-2 mt-1">
+										<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
+										<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
+									</span>
+									<div className="flex-1">
+										<div className="flex items-center justify-between mb-1.5">
+											<div className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">
+												{ASSISTANT_NAME}
+											</div>
+											<button
+												onClick={() => setVoiceEnabled(!voiceEnabled)}
+												className="text-[9px] font-bold text-neutral-500 hover:text-neutral-900 transition-colors px-2 py-0.5 bg-neutral-200/50 hover:bg-neutral-200 rounded-md flex items-center gap-1"
+											>
+												{voiceEnabled ? "🔊 Voice On" : "🔇 Voice Off"}
+											</button>
+										</div>
+										<p className="text-sm font-semibold text-neutral-800 leading-relaxed">
+											{aiQuestion}
+										</p>
 									</div>
-									<button
-										onClick={stopRecording}
-										className="relative h-20 w-20 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white transition-colors"
-									>
-										<span className="absolute inset-0 rounded-full bg-red-500/25 animate-ping" />
-										<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-											<rect x="6" y="6" width="12" height="12" rx="2" />
-										</svg>
-									</button>
 								</div>
-							) : (
-								<button
-									onClick={startRecording}
-									disabled={isProcessing}
-									className="h-20 w-20 rounded-full bg-orange-500 hover:bg-orange-600 disabled:bg-neutral-300 flex items-center justify-center text-white transition-colors"
-								>
-									<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-										<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v4 M8 23h8" />
-									</svg>
-								</button>
-							)}
-							<span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider mt-3">
-								{isRecording ? t.stopSpeaking : t.tapToSpeak}
-							</span>
-						</div>
 
-						{/* Loading indicators */}
-						{isProcessing && (
-							<div className="text-[10px] text-neutral-400 font-mono text-center uppercase tracking-widest flex items-center justify-center gap-1">
-								{t.processing}
-								<span className="flex gap-1 items-center pl-1">
-									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
-									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
-									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
-								</span>
-							</div>
-						)}
+								{/* Audio Recording Controls */}
+								<div className="flex flex-col items-center justify-center p-4 border border-dashed border-neutral-200 rounded-xl relative">
+									{isRecording ? (
+										<div className="flex flex-col items-center gap-4">
+											<style>{`
+												@keyframes soundwave {
+													0%, 100% { height: 8px; }
+													50% { height: 32px; }
+												}
+												.voice-bar {
+													width: 4px;
+													background-color: #f97316;
+													border-radius: 9999px;
+													animation: soundwave 1.2s ease-in-out infinite;
+												}
+											`}</style>
+											{/* Bouncing Voice Waveform */}
+											<div className="flex items-end justify-center gap-1.5 h-10 mb-2">
+												<div className="voice-bar" style={{ animationDelay: "0.1s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.4s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.2s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.6s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.3s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.5s" }} />
+												<div className="voice-bar" style={{ animationDelay: "0.1s" }} />
+											</div>
+											<button
+												onClick={stopRecording}
+												className="relative h-20 w-20 rounded-full bg-red-500 hover:bg-red-600 flex items-center justify-center text-white transition-colors"
+											>
+												<span className="absolute inset-0 rounded-full bg-red-500/25 animate-ping" />
+												<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+													<rect x="6" y="6" width="12" height="12" rx="2" />
+												</svg>
+											</button>
+										</div>
+									) : (
+										<button
+											onClick={startRecording}
+											disabled={isProcessing}
+											className="h-20 w-20 rounded-full bg-orange-500 hover:bg-orange-600 disabled:bg-neutral-300 flex items-center justify-center text-white transition-colors"
+										>
+											<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+												<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v4 M8 23h8" />
+											</svg>
+										</button>
+									)}
+									<span className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider mt-3">
+										{isRecording ? t.stopSpeaking : t.tapToSpeak}
+									</span>
+								</div>
 
-						{/* Text input fallback */}
-						<div className="flex items-center gap-2 border-t border-neutral-100 pt-4">
-							<input
-								type="text"
-								value={patientAnswerText}
-								onChange={(e) => setPatientAnswerText(e.target.value)}
-								placeholder="Or type your response..."
-								className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
-								disabled={isProcessing}
-							/>
-							<button
-								onClick={() => submitAnswer(undefined, patientAnswerText)}
-								disabled={isProcessing || !patientAnswerText.trim()}
-								className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
-							>
-								{t.submit}
-							</button>
-						</div>
-
-						{/* Record Upload Widget (active only once history is initialized) */}
-						{/* Patient Details Form */}
-						{historyId && (
-							<form onSubmit={handleSaveProfile} className="border-t border-neutral-100 pt-4 space-y-3">
-								<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
-									Patient Details (Optional)
-								</h4>
-								<p className="text-[10px] text-neutral-400 leading-normal">
-									Provide your Name and Aadhaar ID to help the doctor link your history correctly.
-								</p>
-
-								{profileSaveSuccess && (
-									<div className="text-[10px] text-emerald-600 font-bold font-mono">
-										Profile details saved successfully!
+								{/* Loading indicators */}
+								{isProcessing && (
+									<div className="text-[10px] text-neutral-400 font-mono text-center uppercase tracking-widest flex items-center justify-center gap-1">
+										{t.processing}
+										<span className="flex gap-1 items-center pl-1">
+											<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+											<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+											<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+										</span>
 									</div>
 								)}
 
-								<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-									<div>
-										<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-											Full Name
-										</label>
-										<input
-											type="text"
-											required
-											value={patientNameInput}
-											onChange={(e) => setPatientNameInput(e.target.value)}
-											placeholder="e.g. Rajesh Kumar"
-											className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
-										/>
+								{/* Text input fallback */}
+								<div className="flex items-center gap-2 border-t border-neutral-100 pt-4">
+									<input
+										type="text"
+										value={patientAnswerText}
+										onChange={(e) => setPatientAnswerText(e.target.value)}
+										placeholder="Or type your response..."
+										className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
+										disabled={isProcessing}
+									/>
+									<button
+										onClick={() => submitAnswer(undefined, patientAnswerText)}
+										disabled={isProcessing || !patientAnswerText.trim()}
+										className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+									>
+										{t.submit}
+									</button>
+								</div>
+
+								{/* Patient Details Form */}
+								{historyId && !historyDetails && (
+									<form onSubmit={handleSaveProfile} className="border-t border-neutral-100 pt-4 space-y-3">
+										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
+											Patient Details (Optional)
+										</h4>
+										<p className="text-[10px] text-neutral-400 leading-normal">
+											Provide your Name and Aadhaar ID to help the doctor link your history correctly.
+										</p>
+
+										{profileSaveSuccess && (
+											<div className="text-[10px] text-emerald-600 font-bold font-mono">
+												Profile details saved successfully!
+											</div>
+										)}
+
+										<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+											<div>
+												<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+													Full Name
+												</label>
+												<input
+													type="text"
+													required
+													value={patientNameInput}
+													onChange={(e) => setPatientNameInput(e.target.value)}
+													placeholder="e.g. Rajesh Kumar"
+													className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
+												/>
+											</div>
+											<div>
+												<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+													Aadhaar ID
+												</label>
+												<input
+													type="text"
+													value={aadhaarInput}
+													onChange={(e) => setAadhaarInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+													placeholder="12-digit number"
+													className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
+												/>
+											</div>
+										</div>
+
+										<button
+											type="submit"
+											disabled={savingProfile || !patientNameInput.trim()}
+											className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+										>
+											{savingProfile ? "Saving..." : "Save Patient Profile"}
+										</button>
+									</form>
+								)}
+
+								{/* File upload */}
+								{historyId && (
+									<div className="border-t border-neutral-100 pt-4 space-y-3">
+										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
+											{t.uploadHeader}
+										</h4>
+										<p className="text-[10px] text-neutral-400 leading-normal">
+											{t.uploadDesc}
+										</p>
+										<div className="flex items-center gap-3">
+											<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
+												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+													<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
+												</svg>
+												{t.selectFile}
+												<input
+													type="file"
+													accept="image/*,application/pdf"
+													onChange={handleFileUpload}
+													className="hidden"
+												/>
+											</label>
+											{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">{t.uploadProgress}</span>}
+											{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">{t.success}</span>}
+										</div>
 									</div>
-									<div>
-										<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-											Aadhaar ID
-										</label>
-										<input
-											type="text"
-											value={aadhaarInput}
-											onChange={(e) => setAadhaarInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
-											placeholder="12-digit number"
-											className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
-										/>
+								)}
+							</div>
+						</div>
+
+						{/* Right Column: Patient Profile & Biomarkers */}
+						{historyDetails && (
+							<div className="flex flex-col gap-6">
+								{/* Patient Summary Header */}
+								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+									<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4">
+										Patient Health Profile
+									</h3>
+									<div className="space-y-3">
+										<div>
+											<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Patient Name</div>
+											<div className="text-base font-bold text-neutral-900 mt-0.5">{historyDetails.patient_name || "Ravish Kumar"}</div>
+										</div>
+										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+											<span className="text-xs text-neutral-500 font-medium">Status</span>
+											<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+												Authorized
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+											<span className="text-xs text-neutral-500 font-medium">Topic</span>
+											<span className="text-[10px] font-bold text-neutral-700">
+												{historyDetails.condition_category || "Checking Symptoms"}
+											</span>
+										</div>
+										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+											<span className="text-xs text-neutral-500 font-medium">Updated</span>
+											<span className="text-[10px] text-neutral-400 font-mono">
+												{new Date(historyDetails.last_update).toLocaleString("en-US", {
+													month: "numeric",
+													day: "numeric",
+													year: "numeric",
+													hour: "numeric",
+													minute: "2-digit",
+													hour12: true,
+												})}
+											</span>
+										</div>
 									</div>
 								</div>
 
-								<button
-									type="submit"
-									disabled={savingProfile || !patientNameInput.trim()}
-									className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
-								>
-									{savingProfile ? "Saving..." : "Save Patient Profile"}
-								</button>
-							</form>
-						)}
+								{/* Vocal Signals Observations */}
+								{historyDetails.timeline && historyDetails.timeline.length > 0 && historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal && (
+									(() => {
+										const signal = historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal;
+										return (
+											<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+												<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400">
+													Vocal Signals Observations
+												</h3>
+												<div className="grid grid-cols-3 gap-2 text-center">
+													<div className={cn(
+														"p-2 border rounded-lg",
+														signal.arousal > 0.6 ? "bg-red-50/60 border-red-200 text-red-700" :
+														signal.arousal < 0.4 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+														"bg-amber-50/60 border-amber-200 text-amber-700"
+													)}>
+														<div className="text-[8px] font-mono uppercase opacity-70">Arousal</div>
+														<div className="text-[10px] font-black mt-0.5">
+															{signal.arousal > 0.6 ? "HIGH" : signal.arousal < 0.4 ? "LOW" : "MEDIUM"}
+														</div>
+													</div>
+													<div className={cn(
+														"p-2 border rounded-lg",
+														signal.valence < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+														signal.valence > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+														"bg-amber-50/60 border-amber-200 text-amber-700"
+													)}>
+														<div className="text-[8px] font-mono uppercase opacity-70">Valence</div>
+														<div className="text-[10px] font-black mt-0.5">
+															{signal.valence > 0.6 ? "HIGH" : signal.valence < 0.4 ? "LOW" : "MEDIUM"}
+														</div>
+													</div>
+													<div className={cn(
+														"p-2 border rounded-lg",
+														signal.dominance < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+														signal.dominance > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+														"bg-amber-50/60 border-amber-200 text-amber-700"
+													)}>
+														<div className="text-[8px] font-mono uppercase opacity-70">Dominance</div>
+														<div className="text-[10px] font-black mt-0.5">
+															{signal.dominance > 0.6 ? "HIGH" : signal.dominance < 0.4 ? "LOW" : "MEDIUM"}
+														</div>
+													</div>
+												</div>
 
-						{historyId && (
-							<div className="border-t border-neutral-100 pt-4 space-y-3">
-								<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
-									{t.uploadHeader}
-								</h4>
-								<p className="text-[10px] text-neutral-400 leading-normal">
-									{t.uploadDesc}
-								</p>
-								<div className="flex items-center gap-3">
-									<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-										<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-											<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
-										</svg>
-										{t.selectFile}
-										<input
-											type="file"
-											accept="image/*,application/pdf"
-											onChange={handleFileUpload}
-											className="hidden"
-										/>
-									</label>
-									{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">{t.uploadProgress}</span>}
-									{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">{t.success}</span>}
-								</div>
+												<div className="space-y-2.5 text-xs">
+													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+														<span className="text-neutral-400">RMS Vocal Energy</span>
+														<span className={cn(
+															"font-bold px-2 py-0.5 rounded-full text-[10px]",
+															signal.energy > 0.15 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+														)}>
+															{signal.energy > 0.15 ? "HIGH" : "LOW"}
+														</span>
+													</div>
+													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+														<span className="text-neutral-400">Pitch Variation</span>
+														<span className="font-bold text-neutral-700">{signal.pitch.toFixed(0)} Hz</span>
+													</div>
+													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+														<span className="text-neutral-400">Speaking Rate</span>
+														<span className={cn(
+															"font-bold px-2 py-0.5 rounded-full text-[10px]",
+															signal.speaking_rate > 150 ? "text-amber-700 bg-amber-50" :
+															signal.speaking_rate < 80 ? "text-red-700 bg-red-50" :
+															"text-emerald-700 bg-emerald-50"
+														)}>
+															{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}
+														</span>
+													</div>
+													<div className="flex justify-between items-center">
+														<span className="text-neutral-400">Pause Frequency</span>
+														<span className={cn(
+															"font-bold px-2 py-0.5 rounded-full text-[10px]",
+															signal.pause_ratio > 0.3 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+														)}>
+															{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}
+														</span>
+													</div>
+												</div>
+											</div>
+										);
+									})()
+								)}
+
+								{/* Active Prescriptions */}
+								{historyDetails.prescriptions && historyDetails.prescriptions.length > 0 && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
+											Prescriptions
+										</h3>
+										<div className="space-y-2">
+											{historyDetails.prescriptions.map((presc: any) => (
+												<div key={presc.id} className="p-2.5 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
+													<div className="font-bold text-neutral-800">{presc.medicine_name || presc.name}</div>
+													<div className="text-[10px] text-neutral-500 mt-0.5">
+														{presc.dose} · {presc.frequency} · {presc.duration}
+													</div>
+												</div>
+											))}
+										</div>
+									</div>
+								)}
+
+								{/* Clinical Summary */}
+								{historyDetails.report && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-xs leading-relaxed">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
+											Clinical Summary
+										</h3>
+										<p className="text-neutral-600 font-mono whitespace-pre-wrap">{historyDetails.report}</p>
+									</div>
+								)}
 							</div>
 						)}
 					</div>
-				)
-			}
+				)}
 			</div>
 		</div>
 	);

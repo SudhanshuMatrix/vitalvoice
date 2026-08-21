@@ -5,7 +5,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.rooms import rooms as rooms_mgr
-from app.services.claude import ClaudeService
+from app.services import nvidia_client
+import asyncio
 
 router = APIRouter(prefix="/api/report", tags=["report"])
 
@@ -24,9 +25,6 @@ class ReportBody(BaseModel):
     biomarker_history: list[dict]
 
 
-_claude = ClaudeService()
-
-
 @router.post("/{room_id}", response_model=GenerateResponse)
 async def generate_report(room_id: str) -> GenerateResponse:
     room = rooms_mgr.get(room_id)
@@ -34,13 +32,18 @@ async def generate_report(room_id: str) -> GenerateResponse:
         raise HTTPException(404, f"unknown room: {room_id}")
 
     duration_sec = max(1, room.now_ms() // 1000)
-    patient_transcripts = [t for t in room.transcripts if t.get("role") == "patient"]
 
-    markdown = await _claude.generate_report(
-        duration_sec=duration_sec,
-        patient_transcripts=patient_transcripts,
-        biomarker_history=list(room.biomarker_history),
-        flags=list(room.flags),
+    # Format transcripts to text for summarization
+    history_lines = []
+    for t in room.transcripts:
+        role_label = "Patient" if t.get("role") == "patient" else "Assistant"
+        history_lines.append(f"{role_label}: {t.get('text', '')}")
+    history_text = "\n".join(history_lines)
+
+    # Generate summary asynchronously
+    loop = asyncio.get_running_loop()
+    markdown = await loop.run_in_executor(
+        None, nvidia_client.summarize_history, history_text
     )
 
     generated_at_ms = int(time.time() * 1000)

@@ -21,20 +21,100 @@ interface Patient {
 	request_id: string | null;
 }
 
+const LANGUAGE_MAP: Record<string, { bcp47: string; name: string }> = {
+	en: { bcp47: "en-US", name: "English" },
+	hi: { bcp47: "hi-IN", name: "Hindi" },
+	pa: { bcp47: "pa-IN", name: "Punjabi" },
+	bn: { bcp47: "bn-IN", name: "Bengali" },
+	te: { bcp47: "te-IN", name: "Telugu" },
+	mr: { bcp47: "mr-IN", name: "Marathi" },
+	ta: { bcp47: "ta-IN", name: "Tamil" },
+	ur: { bcp47: "ur-PK", name: "Urdu" },
+	gu: { bcp47: "gu-IN", name: "Gujarati" },
+	kn: { bcp47: "kn-IN", name: "Kannada" },
+	or: { bcp47: "or-IN", name: "Odia" },
+	ml: { bcp47: "ml-IN", name: "Malayalam" },
+	as: { bcp47: "as-IN", name: "Assamese" },
+};
+
+const ASSISTANT_GREETINGS: Record<string, string> = {
+	en: "Hello, I am the TrueVoice AI Assistant. How can I assist you with this patient's pre-screening record today?",
+	hi: "नमस्ते, मैं ट्रूवॉइस एआई सहायक हूँ। आज मैं इस रोगी के प्री-स्क्रीनिंग रिकॉर्ड में आपकी कैसे मदद कर सकता हूँ?",
+	pa: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਟਰੂਵੌਇਸ ਏਆਈ ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਮੈਂ ਇਸ ਮਰੀਜ਼ ਦੇ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਰਿਕਾਰਡ ਵਿੱਚ ਤੁਹਾਡੀ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
+	bn: "হ্যালো, আমি ট্রুভয়েস এআই অ্যাসিস্ট্যান্ট। আজ আমি এই রোগীর প্রাক-স্ক্রীনিং রেকর্ডে আপনাকে কীভাবে সাহায্য করতে পারি?",
+	te: "హలో, నేను ట్రూవాయిస్ AI అసిస్టెంట్‌ని. ఈ రోజు ఈ రోగి యొక్క ప్రీ-స్క్రీనింగ్ రికార్డ్‌తో నేను మీకు ఎలా సహాయం చేయగలను?",
+	mr: "नमस्कार, मी ट्रूव्हाॅईस एआय सहाय्यक आहे. आज मी या रुग्णाच्या प्री-स्क्रीनिंग रेकॉर्डमध्ये तुम्हाला कशी मदत करू शकतो?",
+	ta: "வணக்கம், நான் ட்ரூவாய்ஸ் ஏஐ உதவியாளர். இந்த நோயாளிக்கான முன் பரிசோதனை பதிவில் இன்று நான் உங்களுக்கு எவ்வாறு உதவ முடியும்?",
+	ur: "ہیلو، میں ٹرو وائس اے آئی اسسٹنٹ ہوں۔ آج میں اس مریض کے پری اسکریننگ ریکارڈ میں آپ کی کیسے مدد کر سکتا ہوں؟",
+	gu: "નમસ્તે, હું ટ્રુવોઈસ એઆઈ આસિસ્ટન્ટ છું. આજે હું આ દર્દીના પ્રી-સ્ક્રીનિંગ રેકોર્ડમાં તમને કેવી રીતે મદદ કરી શકું?",
+	kn: "ಹಲೋ, ನಾನು ಟ್ರೂವಾಯ್ಸ್ ಎಐ ಅಸಿಸ್ಟೆಂಟ್. ಈ ರೋಗಿಯ ಪ್ರಿ-ಸ್ಕ್ರೀನಿಂಗ್ ರೆಕಾರ್ಡ್‌ನಲ್ಲಿ ಇಂದು ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?",
+	or: "ନମସ୍କାର, ମୁଁ ଟ୍ରୁଭଏସ୍ ଏଆଇ ଆସିଷ୍ଟାଣ୍ଟ | ଆଜి ଏହି ରୋଗୀର ପ୍ରି-ସ୍କ୍ରିନିଂ ରେକର୍ଡରେ ମୁଁ ଆପଣଙ୍କୁ କିପରି ସାହାଯ្យ କରିପାରିବି?",
+	ml: "ഹലോ, ഞാൻ ട്രൂവോയ്സ് എഐ അസിസ്റ്റന്റ് ആണ്. ഈ രോഗിയുടെ പ്രീ-സ്ക്രീനിംഗ് റെക്കോർഡിൽ ഇന്ന് എനിക്ക് നിങ്ങളെ എങ്ങനെ സഹായിക്കാനാകും?",
+	as: "নমস্কাৰ, মই ট্ৰুভইচ এআই এচিষ্টেণ্ট। আজি মই এই ৰোগীজনৰ প্ৰি-স্ক্ৰীনিং ৰেকৰ্ডত আপোনাক কেনেকৈ সহায় কৰিব পাৰোঁ?",
+};
+
 export default function DoctorDashboard() {
 	const router = useRouter();
 	const [token, setToken] = useState<string | null>(null);
 	const [doctorProfile, setDoctorProfile] = useState<any>(null);
+	const [loadingDoctor, setLoadingDoctor] = useState(true);
 	const [patients, setPatients] = useState<Patient[]>([]);
+	const [loadingPatients, setLoadingPatients] = useState(true);
 	const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
 	const [selectedHistory, setSelectedHistory] = useState<any>(null);
 	const [linkToken, setLinkToken] = useState<string | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [origin, setOrigin] = useState("");
+	const [assistantLanguage, setAssistantLanguage] = useState("en");
 
 	// Tabs/panels
-	const [activeTab, setActiveTab] = useState<"timeline" | "prescribe" | "assistant" | "video">("timeline");
+	const [activeTab, setActiveTab] = useState<"timeline" | "summary" | "prescribe" | "assistant" | "video">("summary");
+
+	// Track viewed patient summaries
+	const [viewedPatientIds, setViewedPatientIds] = useState<string[]>(() => {
+		if (typeof window !== "undefined") {
+			const stored = localStorage.getItem("tv_viewed_summaries");
+			return stored ? JSON.parse(stored) : [];
+		}
+		return [];
+	});
+
+	const markSummaryAsViewed = (patientId: string) => {
+		const updated = [...viewedPatientIds];
+		if (!updated.includes(patientId)) {
+			updated.push(patientId);
+			setViewedPatientIds(updated);
+			localStorage.setItem("tv_viewed_summaries", JSON.stringify(updated));
+		}
+
+		// Find the next patient with a summary
+		const patientsWithSummaries = patients.filter((p: any) => p.has_summary || (selectedHistory && selectedHistory.id === p.id && selectedHistory.report));
+		const currentIdx = patientsWithSummaries.findIndex((p: any) => p.id === patientId);
+
+		if (patientsWithSummaries.length > 1) {
+			// Find the next unviewed one starting from the current index onwards (circular search)
+			let nextPatient = null;
+			for (let i = 1; i <= patientsWithSummaries.length; i++) {
+				const idx = (currentIdx + i) % patientsWithSummaries.length;
+				const cand = patientsWithSummaries[idx];
+				if (cand.id !== patientId && !updated.includes(cand.id)) {
+					nextPatient = cand;
+					break;
+				}
+			}
+
+			// If no unviewed summary exists, just pick the next index regardless
+			if (!nextPatient) {
+				const nextIdx = (currentIdx + 1) % patientsWithSummaries.length;
+				nextPatient = patientsWithSummaries[nextIdx];
+			}
+
+			if (nextPatient && nextPatient.id !== patientId) {
+				setSelectedPatientId(nextPatient.id);
+			}
+		}
+	};
 
 	// Prescription fields
 	const [medSearchQuery, setMedSearchQuery] = useState("");
@@ -56,6 +136,14 @@ export default function DoctorDashboard() {
 	const [copiedModalLink, setCopiedModalLink] = useState(false);
 	const [isSearchingMeds, setIsSearchingMeds] = useState(false);
 
+	// Medicine editing states
+	const [editingPrescription, setEditingPrescription] = useState<any>(null);
+	const [editDose, setEditDose] = useState("");
+	const [editFrequency, setEditFrequency] = useState("Once daily");
+	const [editDuration, setEditDuration] = useState("5 days");
+	const [editInstruction, setEditInstruction] = useState("After food");
+	const [editNotes, setEditNotes] = useState("");
+
 	// Assistant query fields
 	const [assistantQuery, setAssistantQuery] = useState("");
 	const [assistantChat, setAssistantChat] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
@@ -66,7 +154,7 @@ export default function DoctorDashboard() {
 	const audioContextRef = useRef<AudioContext | null>(null);
 	const analyserRef = useRef<AnalyserNode | null>(null);
 	const rafRef = useRef<number | null>(null);
-	const [pitchBars, setPitchBars] = useState<number[]>(Array(10).fill(10));
+	const [pitchBars, setPitchBars] = useState<number[]>(Array(96).fill(10));
 
 	// Attachment previewer
 	const [previewAttachmentId, setPreviewAttachmentId] = useState<string | null>(null);
@@ -97,16 +185,38 @@ export default function DoctorDashboard() {
 		setOrigin(window.location.origin);
 	}, []);
 
-	// Select patient history detail loader
+	// Reset assistant greeting with chosen language
 	useEffect(() => {
-		if (selectedPatientId && token) {
-			fetchHistoryDetail(selectedPatientId, token);
-		} else {
-			setSelectedHistory(null);
+		if (selectedPatientId) {
+			setAssistantChat([
+				{
+					role: "assistant",
+					content: ASSISTANT_GREETINGS[assistantLanguage] || ASSISTANT_GREETINGS["en"],
+				},
+			]);
 		}
-	}, [selectedPatientId]);
+	}, [assistantLanguage, selectedPatientId]);
+
+	// Select patient history detail loader with 5-second auto-polling for live updates
+	useEffect(() => {
+		if (!selectedPatientId || !token) {
+			setSelectedHistory(null);
+			return;
+		}
+
+		// Initial fetch
+		fetchHistoryDetail(selectedPatientId, token, false);
+
+		// Poll every 5 seconds for live voice/timeline updates
+		const interval = setInterval(() => {
+			fetchHistoryDetail(selectedPatientId, token, true);
+		}, 5000);
+
+		return () => clearInterval(interval);
+	}, [selectedPatientId, token]);
 
 	const fetchDoctorData = async (jwtToken: string) => {
+		setLoadingDoctor(true);
 		try {
 			const res = await fetch(`${BACKEND_HTTP}/doctors/profile?t=${Date.now()}`, {
 				headers: { Authorization: `Bearer ${jwtToken}` },
@@ -118,10 +228,13 @@ export default function DoctorDashboard() {
 			}
 		} catch (err) {
 			console.error("Error fetching doctor profile", err);
+		} finally {
+			setLoadingDoctor(false);
 		}
 	};
 
 	const fetchPatients = async (jwtToken: string) => {
+		setLoadingPatients(true);
 		try {
 			const res = await fetch(`${BACKEND_HTTP}/doctors/patients?t=${Date.now()}`, {
 				headers: { Authorization: `Bearer ${jwtToken}` },
@@ -133,11 +246,14 @@ export default function DoctorDashboard() {
 			}
 		} catch (err) {
 			console.error("Error fetching patient histories", err);
+		} finally {
+			setLoadingPatients(false);
 		}
 	};
 
 	const fetchHistoryDetail = async (id: string, jwtToken: string, silent = false) => {
-		if (typeof window !== "undefined" && window.speechSynthesis) {
+		// Only cancel speech on explicit (non-silent) fetches — don't interrupt ongoing readback
+		if (!silent && typeof window !== "undefined" && window.speechSynthesis) {
 			window.speechSynthesis.cancel();
 		}
 		if (!silent) setLoading(true);
@@ -154,13 +270,10 @@ export default function DoctorDashboard() {
 				setEditPatientName(data.patient_name || "");
 				setEditPatientAadhaar("");
 				setIsEditingPatient(false);
-				// Reset chat context
-				setAssistantChat([
-					{
-						role: "assistant",
-						content: `Hello, I am the ${ASSISTANT_NAME}. How can I assist you with this patient's pre-screening record today?`,
-					},
-				]);
+				// NOTE: do NOT reset assistantChat here — the useEffect([assistantLanguage, selectedPatientId])
+				// already handles the greeting. Resetting it here caused a stale-closure bug where the
+				// 5-second polling interval always reverted the chat to English (the language value
+				// captured when the interval was first created).
 			} else {
 				throw new Error("Failed to load history details");
 			}
@@ -195,6 +308,33 @@ export default function DoctorDashboard() {
 			}
 		} catch (err) {
 			console.error(err);
+		}
+	};
+
+	const handleDeletePatient = async () => {
+		if (!token || !selectedPatientId || !selectedHistory) return;
+
+		const confirmed = window.confirm(`Are you sure you want to permanently delete the patient record for "${selectedHistory.patient_name || "this patient"}"? This will delete all their diagnostic timeline, voice observations, prescriptions, and reports.`);
+		if (!confirmed) return;
+
+		try {
+			const res = await fetch(`/api/histories/${selectedPatientId}`, {
+				method: "DELETE",
+				headers: {
+					Authorization: `Bearer ${token}`,
+				},
+			});
+			if (res.ok) {
+				console.log("Patient deleted successfully");
+				setSelectedPatientId(null);
+				setSelectedHistory(null);
+				fetchPatients(token);
+			} else {
+				alert("Failed to delete patient record. Access forbidden or server error.");
+			}
+		} catch (err) {
+			console.error("Error deleting patient", err);
+			alert("Error connecting to server to delete patient.");
 		}
 	};
 
@@ -362,6 +502,90 @@ export default function DoctorDashboard() {
 		}
 	};
 
+	const handleTogglePrescriptionStatus = async (prescriptionId: string, currentStatus: string) => {
+		if (!token || !selectedPatientId) return;
+		const nextStatus = currentStatus === "active" ? "inactive" : "active";
+
+		// Optimistic update: flip status in local state immediately so the UI
+		// responds instantly without any reload or re-fetch.
+		setSelectedHistory((prev: any) => {
+			if (!prev) return prev;
+			return {
+				...prev,
+				prescriptions: prev.prescriptions?.map((presc: any) =>
+					presc.id === prescriptionId ? { ...presc, status: nextStatus } : presc
+				),
+			};
+		});
+
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/prescriptions/${prescriptionId}`, {
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ status: nextStatus }),
+			});
+			if (!res.ok) {
+				// Roll back to original status on failure
+				setSelectedHistory((prev: any) => {
+					if (!prev) return prev;
+					return {
+						...prev,
+						prescriptions: prev.prescriptions?.map((presc: any) =>
+							presc.id === prescriptionId ? { ...presc, status: currentStatus } : presc
+						),
+					};
+				});
+				console.error("Failed to update prescription status");
+			}
+		} catch (err) {
+			// Roll back on network error too
+			setSelectedHistory((prev: any) => {
+				if (!prev) return prev;
+				return {
+					...prev,
+					prescriptions: prev.prescriptions?.map((presc: any) =>
+						presc.id === prescriptionId ? { ...presc, status: currentStatus } : presc
+					),
+				};
+			});
+			console.error("Error toggling prescription status:", err);
+		}
+	};
+
+	const handleUpdatePrescription = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!token || !selectedPatientId || !editingPrescription) return;
+
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/prescriptions/${editingPrescription.id}`, {
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({
+					dose: editDose,
+					frequency: editFrequency,
+					duration: editDuration,
+					timing_instruction: editInstruction,
+					notes: editNotes,
+				}),
+			});
+
+			if (res.ok) {
+				setEditingPrescription(null);
+				fetchHistoryDetail(selectedPatientId, token, true);
+			} else {
+				console.error("Failed to update prescription details");
+			}
+		} catch (err) {
+			console.error("Error updating prescription:", err);
+		}
+	};
+
 	// Named Assistant Query logic
 
 	/**
@@ -438,8 +662,8 @@ export default function DoctorDashboard() {
 		const cleanText = text.replace(/[*_`#\-]/g, "");
 		const utterance = new SpeechSynthesisUtterance(cleanText);
 		utterance.lang    = bcp47;
-		utterance.rate    = 1.05;   // Natural conversational speed
-		utterance.pitch   = 1.25;   // Softer, more feminine tone
+		utterance.rate    = 1.0;   // Clear conversational speed
+		utterance.pitch   = 1.0;   // Standard natural tone
 		utterance.volume  = 1.0;
 
 		const voices   = window.speechSynthesis.getVoices();
@@ -469,8 +693,15 @@ export default function DoctorDashboard() {
 			window.speechSynthesis.cancel();
 		}
 
-		// Auto-detect language from the user's query text
-		const lang = detectLanguage(queryText);
+		// Resolve language: prioritize auto-detected regional script, otherwise fall back to dropdown selection.
+		const detected = detectLanguage(queryText);
+		let langIso = assistantLanguage;
+		let langBcp47 = LANGUAGE_MAP[assistantLanguage]?.bcp47 || "en-US";
+
+		if (detected.iso !== "en") {
+			langIso = detected.iso;
+			langBcp47 = detected.bcp47;
+		}
 
 		setAssistantStatus("querying");
 		setAssistantChat((prev) => [...prev, { role: "user", content: queryText }]);
@@ -482,16 +713,16 @@ export default function DoctorDashboard() {
 					"Content-Type": "application/json",
 					Authorization: `Bearer ${token}`,
 				},
-				body: JSON.stringify({ query: queryText, language: lang.iso }),
+				body: JSON.stringify({ query: queryText, language: langIso }),
 			});
 
 			if (res.ok) {
 				const data = await res.json();
 				setAssistantChat((prev) => [...prev, { role: "assistant", content: data.answer }]);
 
-				// Read output aloud if user submitted via voice query — use detected language + female voice
+				// Read output aloud if user submitted via voice query — use resolved language + female voice
 				if (isVoice && data.answer) {
-					speakText(data.answer, lang.bcp47, lang.iso);
+					speakText(data.answer, langBcp47, langIso);
 				}
 
 				if (data.open_attachment_id) {
@@ -541,11 +772,11 @@ export default function DoctorDashboard() {
 			analyserRef.current = analyser;
 
 			const freqData = new Uint8Array(analyser.frequencyBinCount);
-			const NUM_BARS = 10;
+			const NUM_BARS = 96;
 
 			const loop = () => {
 				analyser.getByteFrequencyData(freqData);
-				// Sample 10 evenly-spaced bins from the lower half (voice freq range)
+				// Sample 96 evenly-spaced bins from the lower half (voice freq range)
 				const bars: number[] = [];
 				const step = Math.floor(freqData.length / NUM_BARS);
 				for (let i = 0; i < NUM_BARS; i++) {
@@ -573,7 +804,7 @@ export default function DoctorDashboard() {
 
 				const formData = new FormData();
 				formData.append("audio", audioBlob, "query.wav");
-				formData.append("language", "en");
+				formData.append("language", assistantLanguage);
 
 				try {
 					const transRes = await fetch(`${BACKEND_HTTP}/api/assistant/transcribe`, {
@@ -616,7 +847,7 @@ export default function DoctorDashboard() {
 			audioContextRef.current = null;
 		}
 		analyserRef.current = null;
-		setPitchBars(Array(10).fill(10));
+		setPitchBars(Array(96).fill(10));
 
 		if (mediaRecorderRef.current && isRecording) {
 			mediaRecorderRef.current.stop();
@@ -665,16 +896,31 @@ export default function DoctorDashboard() {
 		}
 	};
 
+	const flatPrescriptions = (selectedHistory?.prescriptions || []).flatMap((p: any) =>
+		(p.items || []).map((item: any) => ({
+			...item,
+			id: p.id,
+			status: p.status,
+			created_at: p.created_at
+		}))
+	);
+
 	if (!mounted) {
 		return (
-			<div className="min-h-screen flex items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.2em] text-xs">
+			<div
+				suppressHydrationWarning={true}
+				className="min-h-screen flex items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.2em] text-xs"
+			>
 				Loading TrueVoice Workspace...
 			</div>
 		);
 	}
 
 	return (
-		<div className="min-h-screen flex flex-col bg-white text-neutral-900 relative overflow-hidden">
+		<div
+			suppressHydrationWarning={true}
+			className="min-h-screen flex flex-col bg-white text-neutral-900 relative overflow-hidden"
+		>
 			<DotPattern
 				className={cn(
 					"[mask-image:radial-gradient(ellipse_at_top,white_30%,transparent_70%)]",
@@ -696,7 +942,9 @@ export default function DoctorDashboard() {
 						<span className="text-neutral-900 -ml-2">VOICE</span>
 					</Link>
 					<span className="h-4 w-px bg-neutral-200 shrink-0 hidden md:block" />
-					{doctorProfile && (
+					{loadingDoctor ? (
+						<div className="h-6 w-36 rounded-full bg-neutral-100 animate-pulse hidden md:block" />
+					) : doctorProfile && (
 						<div className="text-[10px] font-bold tracking-wider uppercase text-neutral-500 bg-neutral-50 border border-neutral-200/60 rounded-full px-3 py-1 flex items-center gap-1.5 shrink-0 hidden md:flex">
 							<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
 							<span className="font-['Space_Grotesk'] text-neutral-700">
@@ -770,7 +1018,19 @@ export default function DoctorDashboard() {
 						Patient Pre-screenings
 					</span>
 
-					{patients.length === 0 ? (
+					{loadingPatients ? (
+						<div className="space-y-2">
+							{Array.from({ length: 4 }).map((_, i) => (
+								<div key={i} className="rounded-xl border border-neutral-200/60 bg-white p-4 animate-pulse">
+									<div className="h-3.5 w-3/5 rounded bg-neutral-200" />
+									<div className="flex items-center justify-between mt-3">
+										<div className="h-2.5 w-2/5 rounded bg-neutral-100" />
+										<div className="h-2.5 w-1/5 rounded bg-neutral-100" />
+									</div>
+								</div>
+							))}
+						</div>
+					) : patients.length === 0 ? (
 						<div className="text-xs text-neutral-400 text-center py-8">
 							No patient entries yet. Use the share button above to generate a link.
 						</div>
@@ -995,6 +1255,16 @@ export default function DoctorDashboard() {
 												Edit Profile
 											</button>
 											<button
+												onClick={handleDeletePatient}
+												className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-red-100 transition-colors whitespace-nowrap"
+											>
+												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+													<polyline points="3 6 5 6 21 6" />
+													<path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+												</svg>
+												<span>Delete Patient</span>
+											</button>
+											<button
 												onClick={handleStartVideoConsult}
 												className={cn(
 													"inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
@@ -1031,9 +1301,10 @@ export default function DoctorDashboard() {
 							{/* Tab Navigation */}
 							<div className="border-b border-neutral-100 px-6 flex items-center gap-6">
 								{([
-									{ id: "timeline", label: "Timeline & Observations" },
+									{ id: "summary", label: "Summary Review" },
 									{ id: "prescribe", label: "Prescribe Medicine" },
 									{ id: "assistant", label: `${ASSISTANT_NAME}` },
+									{ id: "timeline", label: "Timeline & Observations" },
 								] as const).map((tab) => {
 									const active = activeTab === tab.id;
 									return (
@@ -1053,6 +1324,87 @@ export default function DoctorDashboard() {
 
 							{/* Workspace Panel */}
 							<div className="flex-1 p-6 overflow-y-auto">
+								{activeTab === "summary" && (
+									<div className="space-y-6">
+										{selectedHistory.report ? (
+											<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm space-y-6">
+												<div className="flex items-center justify-between border-b border-neutral-100 pb-4">
+													<div>
+														<h3 className="text-base font-bold font-['Space_Grotesk'] text-neutral-900">
+															Clinical Pre-Consult Report Summary
+														</h3>
+														<p className="text-[10px] text-neutral-400 mt-0.5">
+															Reviewing summary for patient <strong className="text-neutral-700">{selectedHistory.patient_name}</strong>
+														</p>
+													</div>
+													<div className="flex items-center gap-2">
+														<span className={cn(
+															"text-[10px] font-bold px-2.5 py-0.5 rounded-full border",
+															viewedPatientIds.includes(selectedPatientId || "")
+																? "bg-emerald-50 border-emerald-100 text-emerald-700"
+																: "bg-amber-50 border-amber-100 text-amber-700"
+														)}>
+															{viewedPatientIds.includes(selectedPatientId || "") ? "✓ Viewed" : "● Unviewed"}
+														</span>
+													</div>
+												</div>
+
+												<div className="prose prose-sm max-w-none text-neutral-700 leading-relaxed font-sans whitespace-pre-wrap bg-neutral-50/50 p-5 border border-neutral-100 rounded-xl min-h-[250px] text-xs">
+													{selectedHistory.report}
+												</div>
+
+												<div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+													<span className="text-[10px] text-neutral-400">
+														Marking viewed will automatically navigate you to the next patient's summary.
+													</span>
+													<button
+														onClick={() => selectedPatientId && markSummaryAsViewed(selectedPatientId)}
+														className="rounded-lg bg-neutral-950 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap flex items-center gap-1.5"
+													>
+														<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+															<polyline points="20 6 9 17 4 12" />
+														</svg>
+														<span>Mark as Viewed &amp; Next</span>
+													</button>
+												</div>
+											</div>
+										) : (
+											<div className="bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm text-center">
+												<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto text-neutral-300 mb-3">
+													<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+													<polyline points="14 2 14 8 20 8" />
+													<line x1="16" y1="13" x2="8" y2="13" />
+													<line x1="16" y1="17" x2="8" y2="17" />
+													<polyline points="10 9 9 9 8 9" />
+												</svg>
+												<h3 className="text-sm font-bold text-neutral-800 font-['Space_Grotesk'] mb-1">
+													No Summary Generated Yet
+												</h3>
+												<p className="text-xs text-neutral-400 max-w-sm mx-auto leading-relaxed mb-4">
+													This patient does not have an AI pre-consultation summary report. Generate one by finishing their consult or clicking the AI generate button in their Timeline page.
+												</p>
+												{(() => {
+													const patientsWithSummaries = patients.filter((p: any) => p.has_summary && p.id !== selectedPatientId);
+													if (patientsWithSummaries.length > 0) {
+														return (
+															<button
+																onClick={() => setSelectedPatientId(patientsWithSummaries[0].id)}
+																className="rounded-lg border border-neutral-200 hover:border-neutral-300 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5"
+															>
+																<span>Jump to {patientsWithSummaries[0].patient_name}'s Summary</span>
+																<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+																	<polyline points="9 18 15 12 9 6" />
+																</svg>
+															</button>
+														);
+													}
+													return null;
+												})()}
+											</div>
+										)}
+									</div>
+								)}
+
 								{activeTab === "timeline" && (
 									<div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 										{/* Timeline & Symptoms */}
@@ -1126,42 +1478,74 @@ export default function DoctorDashboard() {
 														return (
 															<div className="border border-neutral-200/80 rounded-xl p-4 bg-white space-y-4">
 																<div className="grid grid-cols-3 gap-2 text-center">
-																	<div className="p-2 border border-neutral-100 rounded-lg">
-																		<div className="text-[9px] font-mono uppercase text-neutral-400">Arousal</div>
-																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																	<div className={cn(
+																		"p-2 border rounded-lg",
+																		signal.arousal > 0.6 ? "bg-red-50/60 border-red-200 text-red-700" :
+																		signal.arousal < 0.4 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+																		"bg-amber-50/60 border-amber-200 text-amber-700"
+																	)}>
+																		<div className="text-[9px] font-mono uppercase opacity-70">Arousal</div>
+																		<div className="text-xs font-black mt-1">
 																			{signal.arousal > 0.6 ? "HIGH" : signal.arousal < 0.4 ? "LOW" : "MEDIUM"}
 																		</div>
 																	</div>
-																	<div className="p-2 border border-neutral-100 rounded-lg">
-																		<div className="text-[9px] font-mono uppercase text-neutral-400">Valence</div>
-																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																	<div className={cn(
+																		"p-2 border rounded-lg",
+																		signal.valence < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+																		signal.valence > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+																		"bg-amber-50/60 border-amber-200 text-amber-700"
+																	)}>
+																		<div className="text-[9px] font-mono uppercase opacity-70">Valence</div>
+																		<div className="text-xs font-black mt-1">
 																			{signal.valence > 0.6 ? "HIGH" : signal.valence < 0.4 ? "LOW" : "MEDIUM"}
 																		</div>
 																	</div>
-																	<div className="p-2 border border-neutral-100 rounded-lg">
-																		<div className="text-[9px] font-mono uppercase text-neutral-400">Dominance</div>
-																		<div className="text-xs font-bold text-neutral-900 mt-1">
+																	<div className={cn(
+																		"p-2 border rounded-lg",
+																		signal.dominance < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+																		signal.dominance > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+																		"bg-amber-50/60 border-amber-200 text-amber-700"
+																	)}>
+																		<div className="text-[9px] font-mono uppercase opacity-70">Dominance</div>
+																		<div className="text-xs font-black mt-1">
 																			{signal.dominance > 0.6 ? "HIGH" : signal.dominance < 0.4 ? "LOW" : "MEDIUM"}
 																		</div>
 																	</div>
 																</div>
 
-																<div className="space-y-2 text-xs">
-																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																<div className="space-y-2.5 text-xs">
+																	<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
 																		<span className="text-neutral-400">RMS Vocal Energy</span>
-																		<span className="font-bold text-neutral-700">{signal.energy > 0.15 ? "HIGH" : "LOW"}</span>
+																		<span className={cn(
+																			"font-bold px-2 py-0.5 rounded-full text-[10px]",
+																			signal.energy > 0.15 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+																		)}>
+																			{signal.energy > 0.15 ? "HIGH" : "LOW"}
+																		</span>
 																	</div>
-																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																	<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
 																		<span className="text-neutral-400">Pitch Variation</span>
 																		<span className="font-bold text-neutral-700">{signal.pitch.toFixed(0)} Hz</span>
 																	</div>
-																	<div className="flex justify-between border-b border-neutral-50 pb-1.5">
+																	<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
 																		<span className="text-neutral-400">Speaking Rate</span>
-																		<span className="font-bold text-neutral-700">{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}</span>
+																		<span className={cn(
+																			"font-bold px-2 py-0.5 rounded-full text-[10px]",
+																			signal.speaking_rate > 150 ? "text-amber-700 bg-amber-50" :
+																			signal.speaking_rate < 80 ? "text-red-700 bg-red-50" :
+																			"text-emerald-700 bg-emerald-50"
+																		)}>
+																			{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}
+																		</span>
 																	</div>
-																	<div className="flex justify-between">
+																	<div className="flex justify-between items-center">
 																		<span className="text-neutral-400">Pause Frequency</span>
-																		<span className="font-bold text-neutral-700">{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}</span>
+																		<span className={cn(
+																			"font-bold px-2 py-0.5 rounded-full text-[10px]",
+																			signal.pause_ratio > 0.3 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+																		)}>
+																			{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}
+																		</span>
 																	</div>
 																</div>
 															</div>
@@ -1213,13 +1597,13 @@ export default function DoctorDashboard() {
 												<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
 													Prescribed Medicines
 												</h3>
-												{(!selectedHistory.prescriptions || selectedHistory.prescriptions.length === 0) ? (
+												{(flatPrescriptions.length === 0) ? (
 													<div className="text-xs text-neutral-400 p-4 border border-dashed border-neutral-200 rounded-xl text-center">
 														No medicines prescribed yet.
 													</div>
 												) : (
 													<div className="space-y-3">
-														{selectedHistory.prescriptions.map((presc: any) => (
+														{flatPrescriptions.map((presc: any) => (
 															<div key={presc.id} className="border border-neutral-200 rounded-xl p-3 bg-white space-y-2">
 																<div className="flex justify-between items-start">
 																	<div className="min-w-0 flex-1 pr-2">
@@ -1228,14 +1612,33 @@ export default function DoctorDashboard() {
 																			<span className="text-[10px] text-neutral-400 block truncate">{presc.generic_name}</span>
 																		)}
 																	</div>
-																	<span className={cn(
-																		"text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shrink-0",
-																		presc.status === "active" 
-																			? "bg-emerald-50 text-emerald-700 border-emerald-100" 
-																			: "bg-neutral-50 text-neutral-500 border-neutral-100"
-																	)}>
-																		{presc.status}
-																	</span>
+																	<div className="flex items-center gap-1.5 shrink-0">
+																		<button
+																			onClick={() => handleTogglePrescriptionStatus(presc.id, presc.status)}
+																			className={cn(
+																				"text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border cursor-pointer hover:opacity-80 active:scale-95 transition-all select-none",
+																				presc.status === "active" 
+																					? "bg-emerald-50 text-emerald-700 border-emerald-100" 
+																					: "bg-neutral-50 text-neutral-500 border-neutral-100"
+																			)}
+																			title="Click to toggle status"
+																		>
+																			{presc.status}
+																		</button>
+																		<button
+																			onClick={() => {
+																				setEditingPrescription(presc);
+																				setEditDose(presc.dose || "");
+																				setEditFrequency(presc.frequency || "Once daily");
+																				setEditDuration(presc.duration || "5 days");
+																				setEditInstruction(presc.timing_instruction || "After food");
+																				setEditNotes(presc.notes || "");
+																			}}
+																			className="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-600 cursor-pointer active:scale-95 transition-all select-none"
+																		>
+																			Edit
+																		</button>
+																	</div>
 																</div>
 																<div className="text-[10px] text-neutral-600 bg-neutral-50 rounded-lg p-2 font-mono space-y-1">
 																	<div>
@@ -1500,9 +1903,30 @@ export default function DoctorDashboard() {
 													{ASSISTANT_NAME} (Active Context: {selectedHistory.patient_name})
 												</span>
 											</div>
-											<span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest bg-neutral-100 px-1.5 py-0.5 rounded">
-												Grounded RAG Mode
-											</span>
+											<div className="flex items-center gap-3">
+												<select
+													value={assistantLanguage}
+													onChange={(e) => setAssistantLanguage(e.target.value)}
+													className="text-[10px] font-bold border border-neutral-200 rounded px-2 py-0.5 bg-white text-neutral-700 focus:outline-none"
+												>
+													<option value="en">English (EN)</option>
+													<option value="hi">Hindi (HI)</option>
+													<option value="pa">Punjabi (PA)</option>
+													<option value="bn">Bengali (BN)</option>
+													<option value="te">Telugu (TE)</option>
+													<option value="mr">Marathi (MR)</option>
+													<option value="ta">Tamil (TA)</option>
+													<option value="ur">Urdu (UR)</option>
+													<option value="gu">Gujarati (GU)</option>
+													<option value="kn">Kannada (KN)</option>
+													<option value="or">Odia (OR)</option>
+													<option value="ml">Malayalam (ML)</option>
+													<option value="as">Assamese (AS)</option>
+												</select>
+												<span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest bg-neutral-100 px-1.5 py-0.5 rounded">
+													Grounded RAG Mode
+												</span>
+											</div>
 										</div>
 
 										{/* Chat List */}
@@ -1538,11 +1962,11 @@ export default function DoctorDashboard() {
 														Listening
 													</span>
 													{/* Real-time pitch waveform driven by Web Audio API analyser */}
-													<div className="flex items-end gap-[3px] h-full py-0.5">
+													<div className="flex-1 flex items-end justify-center gap-[1.5px] h-full py-0.5 ml-6 overflow-hidden">
 														{pitchBars.map((pct, idx) => (
 															<div
 																key={idx}
-																className="w-[3px] rounded-full bg-orange-500 transition-all duration-75"
+																className="w-[2px] rounded-full bg-orange-500 transition-all duration-75"
 																style={{
 																	height: `${pct}%`,
 																	opacity: 0.5 + pct / 200,
@@ -1665,6 +2089,112 @@ export default function DoctorDashboard() {
 								</a>
 							</div>
 						</div>
+					</div>
+				</div>
+			)}
+
+			{/* Edit Medicine Modal */}
+			{editingPrescription && (
+				<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 backdrop-blur-sm p-4">
+					<div className="relative max-w-md w-full bg-white rounded-2xl shadow-xl border border-neutral-100 overflow-hidden flex flex-col">
+						<div className="p-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
+							<div>
+								<span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest block">Edit Medication</span>
+								<h4 className="font-bold font-['Space_Grotesk'] text-sm text-neutral-800">{editingPrescription.medicine_name}</h4>
+							</div>
+							<button
+								onClick={() => setEditingPrescription(null)}
+								className="text-neutral-400 hover:text-neutral-900 font-bold text-xs cursor-pointer select-none"
+							>
+								Cancel
+							</button>
+						</div>
+						<form onSubmit={handleUpdatePrescription} className="p-5 space-y-4">
+							<div>
+								<label className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">Dose</label>
+								<input
+									type="text"
+									value={editDose}
+									onChange={(e) => setEditDose(e.target.value)}
+									placeholder="e.g. 1 tablet, 5ml"
+									className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-neutral-900 focus:outline-none"
+									required
+								/>
+							</div>
+
+							<div className="grid grid-cols-2 gap-3">
+								<div>
+									<label className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">Frequency</label>
+									<select
+										value={editFrequency}
+										onChange={(e) => setEditFrequency(e.target.value)}
+										className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-neutral-900 focus:outline-none bg-white font-semibold text-neutral-700"
+									>
+										<option value="Once daily">Once daily</option>
+										<option value="Twice daily">Twice daily</option>
+										<option value="Thrice daily">Thrice daily</option>
+										<option value="Four times daily">Four times daily</option>
+										<option value="As needed (PRN)">As needed (PRN)</option>
+									</select>
+								</div>
+								<div>
+									<label className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">Duration</label>
+									<select
+										value={editDuration}
+										onChange={(e) => setEditDuration(e.target.value)}
+										className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-neutral-900 focus:outline-none bg-white font-semibold text-neutral-700"
+									>
+										<option value="3 days">3 days</option>
+										<option value="5 days">5 days</option>
+										<option value="7 days">7 days</option>
+										<option value="10 days">10 days</option>
+										<option value="14 days">14 days</option>
+										<option value="1 month">1 month</option>
+									</select>
+								</div>
+							</div>
+
+							<div>
+								<label className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">Timing Instruction</label>
+								<select
+									value={editInstruction}
+									onChange={(e) => setEditInstruction(e.target.value)}
+									className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-neutral-900 focus:outline-none bg-white font-semibold text-neutral-700"
+								>
+									<option value="After food">After food</option>
+									<option value="Before food">Before food</option>
+									<option value="With food">With food</option>
+									<option value="Empty stomach">Empty stomach</option>
+								</select>
+							</div>
+
+							<div>
+								<label className="text-[10px] font-bold text-neutral-500 uppercase tracking-wider block mb-1">Notes / Instructions</label>
+								<textarea
+									value={editNotes}
+									onChange={(e) => setEditNotes(e.target.value)}
+									placeholder="Optional instructions..."
+									rows={2}
+									className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-xs focus:border-neutral-900 focus:outline-none resize-none"
+								/>
+							</div>
+
+							<div className="pt-2 flex justify-end gap-2">
+								<button
+									type="button"
+									onClick={() => setEditingPrescription(null)}
+									className="rounded-lg border border-neutral-200 hover:bg-neutral-50 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer select-none"
+								>
+									Cancel
+								</button>
+								<button
+									type="submit"
+									className="rounded-lg bg-neutral-950 text-white hover:bg-neutral-800 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer select-none"
+								>
+									Save Changes
+								</button>
+							</div>
+						</form>
 					</div>
 				</div>
 			)}

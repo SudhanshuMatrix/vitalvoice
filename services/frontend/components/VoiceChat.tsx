@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useMicrophone } from "../hooks/useMicrophone";
 import { useVoiceActivity } from "../hooks/useVoiceActivity";
 import { useAudioAnalysis, AudioAnalysisResult } from "../hooks/useAudioAnalysis";
 import { useGeminiLive } from "../hooks/useGeminiLive";
+import CanvasLiveWaveform from "./CanvasLiveWaveform";
 import LiveWaveform from "./LiveWaveform";
 import AiWaveform from "./AiWaveform";
 import { cn } from "@/lib/utils";
@@ -13,6 +14,7 @@ interface VoiceChatProps {
 	patientToken?: string;
 	onTranscript?: (role: "user" | "assistant", text: string) => void;
 	className?: string;
+	language?: string;
 }
 
 export function VoiceChat({
@@ -21,9 +23,10 @@ export function VoiceChat({
 	patientToken,
 	onTranscript,
 	className,
+	language = "en",
 }: VoiceChatProps) {
 	const { session, start, stop, isActive } = useMicrophone();
-	const isSpeaking = useVoiceActivity(session?.analyser);
+	const isSpeaking = useVoiceActivity(session?.analyser || null);
 	
 	const [recordingTime, setRecordingTime] = useState(0);
 	const timerRef = useRef<NodeJS.Timeout | null>(null);
@@ -57,6 +60,7 @@ export function VoiceChat({
 		roomId,
 		isSpeaking,
 		onTranscript: handleTranscriptReceived,
+		language,
 	});
 
 	// Manage Recording Timer
@@ -159,13 +163,21 @@ export function VoiceChat({
 					<div className="flex-1 h-full min-w-0 overflow-hidden flex items-center">
 						<span className="h-2 w-2 rounded-full bg-red-500 mr-3 flex-shrink-0 tv-pulse-dot" />
 						
-						<div className="flex-1 h-full min-w-0 overflow-hidden">
+						<div className="flex-1 h-full min-w-0 overflow-hidden flex items-center">
 							{isAiResponding && gemini.aiAnalyser ? (
 								/* Render actual AI playback waveform when responding */
 								<AiWaveform analyser={gemini.aiAnalyser} className="w-full h-full" />
 							) : (
 								/* Render real microphone waveform otherwise */
-								<LiveWaveform analyser={session?.analyser || null} className="w-full h-full" />
+								<LiveWaveform
+									isRecording={isActive && !isAiResponding}
+									stream={session?.stream || null}
+									height={36}
+									showBg={false}
+									showBorder={false}
+									padding="p-0"
+									className="w-full h-full"
+								/>
 							)}
 						</div>
 					</div>

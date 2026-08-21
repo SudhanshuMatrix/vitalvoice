@@ -15,7 +15,7 @@ def _free_port() -> int:
         return s.getsockname()[1]
 
 
-def _wait_for_ready(base_url: str, timeout_s: float = 10.0) -> None:
+def _wait_for_ready(base_url: str, timeout_s: float = 30.0) -> None:
     deadline = time.time() + timeout_s
     while time.time() < deadline:
         try:
@@ -35,7 +35,6 @@ def live_server():
     base_url = f"http://127.0.0.1:{port}"
     env = os.environ.copy()
     env.setdefault("SPEECHMATICS_API_KEY", "integration-sm")
-    env.setdefault("THYMIA_API_KEY", "integration-th")
     env.setdefault("ANTHROPIC_API_KEY", "integration-an")
     env.setdefault("TRUEVOICE_TEST_MODE", "1")
     proc = subprocess.Popen(

@@ -78,6 +78,9 @@ func main() {
 			} else if r.Method == http.MethodPut || r.Method == http.MethodPost {
 				rWithAuth := tryParseAuth(r)
 				UpdateHistory(w, rWithAuth)
+			} else if r.Method == http.MethodDelete {
+				rWithAuth := tryParseAuth(r)
+				DeleteHistory(w, rWithAuth)
 			} else {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			}
@@ -142,6 +145,13 @@ func main() {
 	mux.HandleFunc("/api/prescriptions", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodPost {
 			AuthMiddleware(http.HandlerFunc(CreatePrescription)).ServeHTTP(w, r)
+		} else {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/prescriptions/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPut {
+			AuthMiddleware(http.HandlerFunc(UpdatePrescription)).ServeHTTP(w, r)
 		} else {
 			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		}

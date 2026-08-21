@@ -7,6 +7,7 @@ export interface useGeminiLiveProps {
 	roomId: string;
 	isSpeaking: boolean;
 	onTranscript: (role: "user" | "assistant", text: string) => void;
+	language?: string;
 }
 
 export function useGeminiLive({
@@ -15,6 +16,7 @@ export function useGeminiLive({
 	roomId,
 	isSpeaking,
 	onTranscript,
+	language,
 }: useGeminiLiveProps) {
 	const [status, setStatus] = useState<"idle" | "connecting" | "connected" | "disconnected">("idle");
 	const [aiAnalyser, setAiAnalyser] = useState<AnalyserNode | null>(null);
@@ -81,9 +83,32 @@ export function useGeminiLive({
 			setStatus("connected");
 
 			// 1. Send Setup Config
+			const langNames: Record<string, string> = {
+				en: "English",
+				hi: "Hindi / हिंदी",
+				pa: "Punjabi / ਪੰਜਾਬੀ",
+				bn: "Bengali / বাংলা",
+				te: "Telugu / తెలుగు",
+				mr: "Marathi / मराठी",
+				ta: "Tamil / தமிழ்",
+				ur: "Urdu / اردو",
+				gu: "Gujarati / ગુજરાતી",
+				kn: "Kannada / ಕನ್ನಡ",
+				or: "Odia / ଓଡ଼ିଆ",
+				ml: "Malayalam / മലയാളം",
+				as: "Assamese / অসমীয়া",
+			};
+			const targetLang = langNames[language || "en"] || "English";
+
+			const systemPrompt = role === "patient"
+				? `You are a patient undergoing clinical pre-screening. Express symptoms, stay in character, and talk naturally. Keep answers concise. Speak and respond in ${targetLang}.`
+				: `You are an empathetic, clinical AI pre-screening assistant. Talk to the patient to gather symptoms, timeline, and history. Ask one clear question at a time.
+Fluent in English and 12+ Indian languages (Hindi, Punjabi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Odia, Malayalam, Assamese, Urdu). Automatically detect the patient's language and respond in the same language or script. Support Hinglish/mixed languages naturally. Currently, the patient has chosen their preferred language as: ${targetLang}.
+CRITICAL FOR LATENCY: Keep your verbal responses extremely short, direct, and conversational (1-2 sentences max). Do NOT use politeness fillers, preambles, or repeat what the patient just said. Start your response immediately with the question or answer to minimize latency.`;
+
 			const setupMsg = {
 				setup: {
-					model: "models/gemini-2.0-flash-exp",
+					model: "models/gemini-2.0-flash",
 					generationConfig: {
 						responseModalities: ["AUDIO"],
 						speechConfig: {
@@ -97,9 +122,7 @@ export function useGeminiLive({
 					systemInstruction: {
 						parts: [
 							{
-								text: role === "patient"
-									? "You are a patient undergoing pre-screening. Express symptoms, stay in character, and talk naturally. Keep answers concise."
-									: "You are an empathetic, clinical AI pre-screening assistant. Talk to the patient to gather symptoms, timeline, and history. Ask one clear question at a time.",
+								text: systemPrompt,
 							},
 						],
 					},
@@ -163,7 +186,7 @@ export function useGeminiLive({
 			console.error("[GeminiLive] Connection error", err);
 			setStatus("disconnected");
 		};
-	}, [session, role, roomId, onTranscript, stopAiPlayback]);
+	}, [session, role, roomId, onTranscript, stopAiPlayback, language]);
 
 	const playAudioChunk = (base64Data: string, audioContext: AudioContext, analyser: AnalyserNode) => {
 		// Convert base64 to Float32Array PCM at 24kHz

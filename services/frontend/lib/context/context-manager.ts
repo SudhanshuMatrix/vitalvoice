@@ -58,7 +58,21 @@ class ContextManager {
 		};
 
 		// Collect prescriptions
-		const activePrescriptions = data.prescriptions || [];
+		const activePrescriptions: any[] = [];
+		if (data.prescriptions) {
+			data.prescriptions.forEach((presc: any) => {
+				if (presc.items) {
+					presc.items.forEach((item: any) => {
+						activePrescriptions.push({
+							id: presc.id,
+							status: presc.status,
+							created_at: presc.created_at,
+							...item
+						});
+					});
+				}
+			});
+		}
 
 		// Collect attachments (media)
 		const relevantMedia = (data.attachments || []).map((att: any) => ({

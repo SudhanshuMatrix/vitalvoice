@@ -5,8 +5,6 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "motion/react";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import TranscriptLane from "./TranscriptLane";
-import BiomarkerLane from "./BiomarkerLane";
-import ConcordanceMeter from "./ConcordanceMeter";
 import FlagCard from "./FlagCard";
 import MicMeter from "./MicMeter";
 import RoomTimer from "./RoomTimer";
@@ -197,7 +195,6 @@ export default function Dashboard({
             <div className="hidden md:flex items-center gap-4">
               <StatusPip label="Mic" active={!!localStream} />
               <StatusPip label="STT" active={sttActive} tone={sttActive ? "emerald" : "amber"} />
-              <StatusPip label="Biomarkers" active={bmActive} tone={bmActive ? "emerald" : "amber"} />
               {headerStatusSlot}
             </div>
             <div className="hidden md:flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1">
@@ -248,17 +245,7 @@ export default function Dashboard({
             </div>
           </section>
 
-          <div className="h-px w-full bg-neutral-200/70" />
 
-          <section className="flex flex-col items-stretch">
-            <ConcordanceMeter events={events} />
-          </section>
-
-          <div className="h-px w-full bg-neutral-200/70" />
-
-          <section>
-            <BiomarkerLane events={events} />
-          </section>
         </aside>
 
         {/* CENTER — conversation */}
@@ -324,9 +311,7 @@ export default function Dashboard({
         <div className="flex items-center gap-4">
           <span>mic → 16 khz pcm</span>
           <span className="text-neutral-200">/</span>
-          <span>stt · speechmatics medical</span>
-          <span className="text-neutral-200">/</span>
-          <span>biomarkers · thymia sentinel</span>
+          <span>stt · audio ingress</span>
         </div>
         <div className="flex items-center gap-3">
           <span>{events.length} events</span>

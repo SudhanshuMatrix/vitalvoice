@@ -14,10 +14,7 @@ def test_create_returns_room_with_4digit_id_and_eventbus():
     assert room.room_id.isdigit()
     assert room.eventbus is not None
     # All later-phase service slots default to None / empty.
-    assert room.thymia_service is None
-    assert room.concordance_engine is None
     assert room.audio_distributors == {}
-    assert room.speechmatics_tasks == {}
     assert room.peers == {}
     assert room.report is None
     assert room.transcripts == []

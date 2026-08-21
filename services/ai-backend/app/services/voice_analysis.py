@@ -11,11 +11,22 @@ logger = logging.getLogger("truevoice.voice_analysis")
 def analyze_audio_features(audio_data: bytes) -> dict:
 	"""Extract voice features using librosa (energy, pitch, speaking rate, pause ratio)."""
 	try:
-		# Read PCM16 audio bytes
-		# Since it's PCM16 mono, 16kHz, we can read it using numpy directly or soundfile
-		# Convert bytes to numpy float array
-		y = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
-		sr = 16000
+		# Read PCM16 or compressed container audio bytes (WAV, WebM, Ogg, etc.)
+		try:
+			y, sr = librosa.load(io.BytesIO(audio_data), sr=16000)
+		except Exception as e:
+			logger.warning("[Voice Analysis] librosa.load failed, trying soundfile: %s", str(e))
+			try:
+				with sf.SoundFile(io.BytesIO(audio_data)) as f:
+					y = f.read(dtype="float32")
+					sr = f.samplerate
+					if sr != 16000:
+						y = librosa.resample(y, orig_sr=sr, target_sr=16000)
+						sr = 16000
+			except Exception as sf_err:
+				logger.error("[Voice Analysis] soundfile load failed: %s. Falling back to np.frombuffer.", str(sf_err))
+				y = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
+				sr = 16000
 
 		if len(y) == 0:
 			return get_default_features()
@@ -146,15 +157,20 @@ async def run_hf_audio_checkup(audio_data: bytes) -> dict:
 		logger.warning("[HF Audio Checkup] HF_TOKEN not configured – returning defaults.")
 		return default_checkup
 
-	# Build a WAV buffer from raw PCM16 audio
+	# Build a standard PCM WAV buffer from input audio container
 	try:
-		y = np.frombuffer(audio_data, dtype=np.int16)
+		try:
+			y, sr = librosa.load(io.BytesIO(audio_data), sr=16000)
+		except Exception as load_err:
+			logger.warning("[HF Audio Checkup] librosa load failed: %s, parsing raw PCM16", str(load_err))
+			y = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
+		
 		wav_io = io.BytesIO()
 		sf.write(wav_io, y, 16000, format="WAV", subtype="PCM_16")
 		wav_bytes = wav_io.getvalue()
 	except Exception as e:
 		logger.error("[HF Audio Checkup] WAV conversion failed: %s", str(e))
-		return default_checkup
+		wav_bytes = audio_data
 
 	headers = {"Authorization": f"Bearer {hf_token}"}
 

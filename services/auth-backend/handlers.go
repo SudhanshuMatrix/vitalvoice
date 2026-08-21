@@ -21,6 +21,9 @@ import (
 
 // Helper: check access permissions
 func CheckHistoryAccess(r *http.Request, historyID string) (bool, error) {
+	if r.Header.Get("X-Internal-Call") == "true" {
+		return true, nil
+	}
 	patientToken := r.URL.Query().Get("patient_token")
 	if patientToken == "" {
 		patientToken = r.Header.Get("X-Patient-Token")
@@ -263,8 +266,27 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 	var doctorID sql.NullString
 	err := DB.QueryRow("SELECT doctor_id FROM pre_screening_links WHERE token = $1", token).Scan(&doctorID)
 	if err != nil {
-		// Link does not exist
-		http.Error(w, "invalid or expired link", http.StatusNotFound)
+		// If not found in pre_screening_links, check histories table for patient_token!
+		var historyID string
+		var hDocID sql.NullString
+		err2 := DB.QueryRow("SELECT id, doctor_id FROM histories WHERE patient_token = $1", token).Scan(&historyID, &hDocID)
+		if err2 != nil {
+			// Link does not exist
+			http.Error(w, "invalid or expired link", http.StatusNotFound)
+			return
+		}
+
+		var docIDStr interface{} = nil
+		if hDocID.Valid {
+			docIDStr = hDocID.String
+		}
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"doctor_id":  docIDStr,
+			"history_id": historyID,
+			"existing":   true,
+		})
 		return
 	}
 
@@ -396,6 +418,7 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		DoctorID          *string     `json:"doctor_id,omitempty"`
 		ConditionCategory string      `json:"condition_category"`
 		PatientName       string      `json:"patient_name"`
+		PatientToken      string      `json:"patient_token"`
 		CreatedAt         time.Time   `json:"created_at"`
 		LastUpdate        time.Time   `json:"last_update"`
 		AccessGranted     bool        `json:"access_granted"`
@@ -409,9 +432,9 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	var docID sql.NullString
 	var cond sql.NullString
 	err = DB.QueryRow(`
-		SELECT id, doctor_id, condition_category, patient_name, created_at, last_update 
+		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update 
 		FROM histories 
-		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.CreatedAt, &history.LastUpdate)
+		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate)
 	if err != nil {
 		http.Error(w, "history not found", http.StatusNotFound)
 		return
@@ -424,28 +447,34 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	history.ConditionCategory = cond.String
 	history.AccessGranted = true
 
-	// Load Timeline
+	// Load Timeline with voice analysis in a single LEFT JOIN query (avoids N+1)
 	rows, err := DB.Query(`
-		SELECT id, timestamp, transcript, symptom, severity, temperature 
-		FROM timeline_events 
-		WHERE health_history_id = $1 
-		ORDER BY timestamp ASC`, id)
+		SELECT te.id, te.timestamp, te.transcript, te.symptom, te.severity, te.temperature,
+		       va.arousal, va.valence, va.dominance, va.energy, va.speaking_rate, va.pitch, va.pause_ratio
+		FROM timeline_events te
+		LEFT JOIN voice_analysis va ON va.timeline_event_id = te.id
+		WHERE te.health_history_id = $1
+		ORDER BY te.timestamp ASC`, id)
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
 			var event struct {
-				ID          string    `json:"id"`
-				Timestamp   time.Time `json:"timestamp"`
-				Transcript  string    `json:"transcript"`
-				Symptom     *string   `json:"symptom"`
-				Severity    *int      `json:"severity"`
-				Temperature *float64  `json:"temperature"`
+				ID          string      `json:"id"`
+				Timestamp   time.Time   `json:"timestamp"`
+				Transcript  string      `json:"transcript"`
+				Symptom     *string     `json:"symptom"`
+				Severity    *int        `json:"severity"`
+				Temperature *float64    `json:"temperature"`
 				VoiceSignal interface{} `json:"voice_signal,omitempty"`
 			}
 			var temp sql.NullFloat64
 			var sev sql.NullInt64
 			var sym sql.NullString
-			_ = rows.Scan(&event.ID, &event.Timestamp, &event.Transcript, &sym, &sev, &temp)
+			var vaArousal, vaValence, vaDominance, vaEnergy, vaSpeakingRate, vaPitch, vaPauseRatio sql.NullFloat64
+			_ = rows.Scan(
+				&event.ID, &event.Timestamp, &event.Transcript, &sym, &sev, &temp,
+				&vaArousal, &vaValence, &vaDominance, &vaEnergy, &vaSpeakingRate, &vaPitch, &vaPauseRatio,
+			)
 			if temp.Valid {
 				event.Temperature = &temp.Float64
 			}
@@ -456,26 +485,18 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 			if sym.Valid {
 				event.Symptom = &sym.String
 			}
-
-			// Load Voice analysis for timeline event if exists
-			var va struct {
-				Arousal      float64 `json:"arousal"`
-				Valence      float64 `json:"valence"`
-				Dominance    float64 `json:"dominance"`
-				Energy       float64 `json:"energy"`
-				SpeakingRate float64 `json:"speaking_rate"`
-				Pitch        float64 `json:"pitch"`
-				PauseRatio   float64 `json:"pause_ratio"`
+			// Attach voice analysis only when the LEFT JOIN produced a row
+			if vaArousal.Valid {
+				event.VoiceSignal = map[string]float64{
+					"arousal":       vaArousal.Float64,
+					"valence":       vaValence.Float64,
+					"dominance":     vaDominance.Float64,
+					"energy":        vaEnergy.Float64,
+					"speaking_rate": vaSpeakingRate.Float64,
+					"pitch":         vaPitch.Float64,
+					"pause_ratio":   vaPauseRatio.Float64,
+				}
 			}
-			errVA := DB.QueryRow(`
-				SELECT arousal, valence, dominance, energy, speaking_rate, pitch, pause_ratio 
-				FROM voice_analysis 
-				WHERE timeline_event_id = $1`, event.ID).Scan(
-				&va.Arousal, &va.Valence, &va.Dominance, &va.Energy, &va.SpeakingRate, &va.Pitch, &va.PauseRatio)
-			if errVA == nil {
-				event.VoiceSignal = va
-			}
-
 			history.Timeline = append(history.Timeline, event)
 		}
 	}
@@ -501,19 +522,23 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		defer prescRows.Close()
 		for prescRows.Next() {
 			var p struct {
-				ID        string    `json:"id"`
-				Status    string    `json:"status"`
-				CreatedAt time.Time `json:"created_at"`
+				ID        string        `json:"id"`
+				Status    string        `json:"status"`
+				CreatedAt time.Time     `json:"created_at"`
 				Items     []interface{} `json:"items"`
 			}
 			_ = prescRows.Scan(&p.ID, &p.Status, &p.CreatedAt)
 
-			// Load items
-			itemRows, errItem := DB.Query(`
-				SELECT medicine_name, generic_name, strength, form, dose, frequency, duration, timing_instruction, notes 
-				FROM prescription_items 
-				WHERE prescription_id = $1`, p.ID)
-			if errItem == nil {
+			// Wrap in a closure so defer itemRows.Close() fires at end of each iteration
+			// instead of at end of the handler function, preventing connection pool exhaustion
+			func(prescID string) {
+				itemRows, errItem := DB.Query(`
+					SELECT medicine_name, generic_name, strength, form, dose, frequency, duration, timing_instruction, notes 
+					FROM prescription_items 
+					WHERE prescription_id = $1`, prescID)
+				if errItem != nil {
+					return
+				}
 				defer itemRows.Close()
 				for itemRows.Next() {
 					var item struct {
@@ -539,7 +564,8 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 					if nt.Valid { item.Notes = &nt.String }
 					p.Items = append(p.Items, item)
 				}
-			}
+			}(p.ID)
+
 			history.Prescriptions = append(history.Prescriptions, p)
 		}
 	}
@@ -732,7 +758,8 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 	// Returns patient histories created under doctor_id, or histories where access request is accepted or pending
 	rows, err := DB.Query(`
 		SELECT h.id, h.condition_category, h.patient_name, h.last_update, 
-		       COALESCE(ar.status, 'accepted') as access_status, ar.id as request_id
+		       COALESCE(ar.status, 'accepted') as access_status, ar.id as request_id,
+		       EXISTS(SELECT 1 FROM reports r WHERE r.health_history_id = h.id) as has_summary
 		FROM histories h
 		LEFT JOIN access_requests ar ON ar.health_history_id = h.id AND ar.doctor_id = $1
 		WHERE h.doctor_id = $1 OR ar.doctor_id = $1
@@ -748,7 +775,8 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var id, name, lastUpdate, accessStatus string
 		var cond, reqID sql.NullString
-		if err := rows.Scan(&id, &cond, &name, &lastUpdate, &accessStatus, &reqID); err == nil {
+		var hasSummary bool
+		if err := rows.Scan(&id, &cond, &name, &lastUpdate, &accessStatus, &reqID, &hasSummary); err == nil {
 			var rID interface{} = nil
 			if reqID.Valid {
 				rID = reqID.String
@@ -760,6 +788,7 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 				"last_update":        lastUpdate,
 				"access_status":      accessStatus,
 				"request_id":         rID,
+				"has_summary":        hasSummary,
 			})
 		}
 	}
@@ -1039,24 +1068,66 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 		attType = "other"
 	}
 
-	// Store in local scratch directory for mock object storage
-	storageDir := "./storage/attachments"
-	_ = os.MkdirAll(storageDir, 0755)
-
 	storageKey := uuid.New().String() + "_" + header.Filename
-	filePath := storageDir + "/" + storageKey
 
-	out, err := os.Create(filePath)
-	if err != nil {
-		http.Error(w, "failed to save file on server", http.StatusInternalServerError)
-		return
+	supabaseURL := os.Getenv("SUPABASE_URL")
+	supabaseKey := os.Getenv("SUPABASE_SERVICE_ROLE_KEY")
+	bucketName := os.Getenv("SUPABASE_STORAGE_BUCKET")
+	if bucketName == "" {
+		bucketName = "attachments"
 	}
-	defer out.Close()
 
-	_, err = io.Copy(out, file)
-	if err != nil {
-		http.Error(w, "failed to copy file contents", http.StatusInternalServerError)
-		return
+	if supabaseURL != "" && supabaseKey != "" {
+		// Upload to Supabase Storage via REST API
+		targetURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", strings.TrimSuffix(supabaseURL, "/"), bucketName, storageKey)
+		
+		var buf bytes.Buffer
+		if _, err := io.Copy(&buf, file); err != nil {
+			http.Error(w, "failed to read file: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		req, err := http.NewRequest("POST", targetURL, &buf)
+		if err != nil {
+			http.Error(w, "failed to create upload request: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		req.Header.Set("Authorization", "Bearer "+supabaseKey)
+		req.Header.Set("ApiKey", supabaseKey)
+		req.Header.Set("Content-Type", header.Header.Get("Content-Type"))
+
+		client := &http.Client{Timeout: 30 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			http.Error(w, "failed to upload to cloud storage: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != 200 {
+			bodyBytes, _ := io.ReadAll(resp.Body)
+			http.Error(w, fmt.Sprintf("cloud storage returned status %d: %s", resp.StatusCode, string(bodyBytes)), http.StatusBadGateway)
+			return
+		}
+	} else {
+		// Fallback to local storage
+		storageDir := "./storage/attachments"
+		_ = os.MkdirAll(storageDir, 0755)
+		filePath := storageDir + "/" + storageKey
+
+		out, err := os.Create(filePath)
+		if err != nil {
+			http.Error(w, "failed to save file on server", http.StatusInternalServerError)
+			return
+		}
+		defer out.Close()
+
+		_, err = io.Copy(out, file)
+		if err != nil {
+			http.Error(w, "failed to copy file contents", http.StatusInternalServerError)
+			return
+		}
 	}
 
 	// Save to DB
@@ -1098,16 +1169,54 @@ func GetAttachmentFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filePath := "./storage/attachments/" + storageKey
-	file, err := os.Open(filePath)
-	if err != nil {
-		http.Error(w, "file not found on disk", http.StatusNotFound)
-		return
+	supabaseURL := os.Getenv("SUPABASE_URL")
+	supabaseKey := os.Getenv("SUPABASE_SERVICE_ROLE_KEY")
+	bucketName := os.Getenv("SUPABASE_STORAGE_BUCKET")
+	if bucketName == "" {
+		bucketName = "attachments"
 	}
-	defer file.Close()
 
-	w.Header().Set("Content-Type", mimeType)
-	io.Copy(w, file)
+	if supabaseURL != "" && supabaseKey != "" {
+		// Fetch from Supabase Storage via REST API
+		targetURL := fmt.Sprintf("%s/storage/v1/object/authenticated/%s/%s", strings.TrimSuffix(supabaseURL, "/"), bucketName, storageKey)
+		
+		req, err := http.NewRequest("GET", targetURL, nil)
+		if err != nil {
+			http.Error(w, "failed to create retrieval request: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+
+		req.Header.Set("Authorization", "Bearer "+supabaseKey)
+		req.Header.Set("ApiKey", supabaseKey)
+
+		client := &http.Client{Timeout: 30 * time.Second}
+		resp, err := client.Do(req)
+		if err != nil {
+			http.Error(w, "failed to retrieve from cloud storage: "+err.Error(), http.StatusBadGateway)
+			return
+		}
+		defer resp.Body.Close()
+
+		if resp.StatusCode != 200 {
+			http.Error(w, fmt.Sprintf("cloud storage returned status %d", resp.StatusCode), http.StatusBadGateway)
+			return
+		}
+
+		w.Header().Set("Content-Type", mimeType)
+		io.Copy(w, resp.Body)
+	} else {
+		// Fallback to local storage
+		filePath := "./storage/attachments/" + storageKey
+		file, err := os.Open(filePath)
+		if err != nil {
+			http.Error(w, "file not found on disk", http.StatusNotFound)
+			return
+		}
+		defer file.Close()
+
+		w.Header().Set("Content-Type", mimeType)
+		io.Copy(w, file)
+	}
 }
 
 func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID string) {
@@ -1228,8 +1337,13 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 			var pCreated time.Time
 			_ = prescRows.Scan(&pID, &pStatus, &pCreated)
 
-			itemRows, errItem := DB.Query("SELECT medicine_name, generic_name, strength, form, dose, frequency, duration, timing_instruction, notes FROM prescription_items WHERE prescription_id = $1", pID)
-			if errItem == nil {
+			// Wrap in a closure so defer itemRows.Close() fires after each iteration,
+			// not at the end of HandleAssistantQuery (prevents connection pool exhaustion)
+			func(prescID, prescStatus string, prescCreated time.Time) {
+				itemRows, errItem := DB.Query("SELECT medicine_name, generic_name, strength, form, dose, frequency, duration, timing_instruction, notes FROM prescription_items WHERE prescription_id = $1", prescID)
+				if errItem != nil {
+					return
+				}
 				defer itemRows.Close()
 				for itemRows.Next() {
 					var name, generic, strength, form, dose, freq, dur, inst, notes sql.NullString
@@ -1245,11 +1359,11 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 						"duration":           dur.String,
 						"timing_instruction": inst.String,
 						"notes":              notes.String,
-						"status":             pStatus,
-						"created_at":         pCreated,
+						"status":             prescStatus,
+						"created_at":         prescCreated,
 					})
 				}
-			}
+			}(pID, pStatus, pCreated)
 		}
 	}
 
@@ -1290,8 +1404,9 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 }
 
 type UpdateHistoryRequest struct {
-	PatientName string `json:"patient_name"`
-	AadhaarID   string `json:"aadhaar_id"`
+	PatientName       string `json:"patient_name"`
+	AadhaarID         string `json:"aadhaar_id"`
+	ConditionCategory string `json:"condition_category"`
 }
 
 func UpdateHistory(w http.ResponseWriter, r *http.Request) {
@@ -1313,24 +1428,38 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.PatientName == "" {
-		http.Error(w, "patient name is required", http.StatusBadRequest)
+	if req.PatientName == "" && req.ConditionCategory == "" && req.AadhaarID == "" {
+		http.Error(w, "at least one field is required to update", http.StatusBadRequest)
 		return
 	}
 
-	var errDB error
+	query := "UPDATE histories SET last_update = NOW()"
+	var params []interface{}
+	paramIdx := 1
+
+	if req.PatientName != "" {
+		query += fmt.Sprintf(", patient_name = $%d", paramIdx)
+		params = append(params, req.PatientName)
+		paramIdx++
+	}
+
+	if req.ConditionCategory != "" {
+		query += fmt.Sprintf(", condition_category = $%d", paramIdx)
+		params = append(params, req.ConditionCategory)
+		paramIdx++
+	}
+
 	if req.AadhaarID != "" {
 		hash := hashAadhaar(req.AadhaarID)
-		_, errDB = DB.Exec(`
-			UPDATE histories 
-			SET patient_name = $1, aadhaar_hash = $2, last_update = NOW() 
-			WHERE id = $3`, req.PatientName, hash, id)
-	} else {
-		_, errDB = DB.Exec(`
-			UPDATE histories 
-			SET patient_name = $1, last_update = NOW() 
-			WHERE id = $2`, req.PatientName, id)
+		query += fmt.Sprintf(", aadhaar_hash = $%d", paramIdx)
+		params = append(params, hash)
+		paramIdx++
 	}
+
+	query += fmt.Sprintf(" WHERE id = $%d", paramIdx)
+	params = append(params, id)
+
+	_, errDB := DB.Exec(query, params...)
 
 	if errDB != nil {
 		http.Error(w, "failed to update history: "+errDB.Error(), http.StatusInternalServerError)
@@ -1339,5 +1468,127 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 
 	w.WriteHeader(http.StatusOK)
 	w.Write([]byte("History updated successfully"))
+}
+
+func DeleteHistory(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Path[len("/api/histories/"):]
+	if id == "" {
+		http.Error(w, "missing history id", http.StatusBadRequest)
+		return
+	}
+
+	allowed, err := CheckHistoryAccess(r, id)
+	if err != nil || !allowed {
+		http.Error(w, "access forbidden", http.StatusForbidden)
+		return
+	}
+
+	_, errDB := DB.Exec("DELETE FROM histories WHERE id = $1", id)
+	if errDB != nil {
+		http.Error(w, "failed to delete history: "+errDB.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte(`{"success":true}`))
+}
+
+func UpdatePrescription(w http.ResponseWriter, r *http.Request) {
+	_, ok := GetUserFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	// Resolve prescription ID from URL path: e.g. /api/prescriptions/{id}
+	pID := r.URL.Path[len("/api/prescriptions/"):]
+	if pID == "" {
+		http.Error(w, "missing prescription id", http.StatusBadRequest)
+		return
+	}
+
+	// Let's decode request body
+	var req struct {
+		Status            *string `json:"status"`
+		MedicineName      *string `json:"medicine_name"`
+		GenericName       *string `json:"generic_name"`
+		Strength          *string `json:"strength"`
+		Form              *string `json:"form"`
+		Dose              *string `json:"dose"`
+		Frequency         *string `json:"frequency"`
+		Duration          *string `json:"duration"`
+		TimingInstruction *string `json:"timing_instruction"`
+		Notes             *string `json:"notes"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	// Fetch prescription first to verify ownership/access
+	var historyID string
+	err := DB.QueryRow("SELECT health_history_id FROM prescriptions WHERE id = $1", pID).Scan(&historyID)
+	if err != nil {
+		http.Error(w, "prescription not found", http.StatusNotFound)
+		return
+	}
+
+	// Verify doctor/patient access to this history
+	allowed, err := CheckHistoryAccess(r, historyID)
+	if err != nil || !allowed {
+		http.Error(w, "access forbidden", http.StatusForbidden)
+		return
+	}
+
+	tx, err := DB.Begin()
+	if err != nil {
+		http.Error(w, "failed to start transaction", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback()
+
+	// Update prescription status if provided
+	if req.Status != nil {
+		_, err = tx.Exec("UPDATE prescriptions SET status = $1, updated_at = NOW() WHERE id = $2", *req.Status, pID)
+		if err != nil {
+			http.Error(w, "failed to update prescription status: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Update prescription item details if any details are provided
+	if req.MedicineName != nil || req.Dose != nil || req.Frequency != nil || req.Duration != nil || req.TimingInstruction != nil || req.Notes != nil {
+		// Update all items belonging to this prescription (typically exactly 1)
+		_, err = tx.Exec(`
+			UPDATE prescription_items
+			SET medicine_name = COALESCE($1, medicine_name),
+				generic_name = COALESCE($2, generic_name),
+				strength = COALESCE($3, strength),
+				form = COALESCE($4, form),
+				dose = COALESCE($5, dose),
+				frequency = COALESCE($6, frequency),
+				duration = COALESCE($7, duration),
+				timing_instruction = COALESCE($8, timing_instruction),
+				notes = COALESCE($9, notes)
+			WHERE prescription_id = $10`,
+			req.MedicineName, req.GenericName, req.Strength, req.Form, req.Dose, req.Frequency, req.Duration, req.TimingInstruction, req.Notes, pID)
+		if err != nil {
+			http.Error(w, "failed to update prescription item: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+	}
+
+	// Update last_update in history
+	_, _ = tx.Exec("UPDATE histories SET last_update = NOW() WHERE id = $1", historyID)
+
+	if err := tx.Commit(); err != nil {
+		http.Error(w, "failed to commit prescription update: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
 }
 

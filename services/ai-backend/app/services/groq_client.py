@@ -5,6 +5,24 @@ from app.config import settings
 
 logger = logging.getLogger("truevoice.groq")
 
+# Detailed high-fidelity translations of the default fallback question in 12+ languages
+_FALLBACK_QUESTIONS = {
+    "en": "Can you tell me more about your symptoms?",
+    "hi": "क्या आप मुझे अपने लक्षणों के बारे में और बता सकते हैं?",
+    "pa": "ਕੀ ਤੁਸੀਂ ਮੈਨੂੰ ਆਪਣੇ ਲੱਛਣਾਂ ਬਾਰੇ ਹੋਰ ਦੱਸ ਸਕਦੇ ਹੋ?",
+    "bn": "আপনি কি আপনার লক্ষণগুলি সম্পর্কে আমাকে আরও কিছু বলতে পারেন?",
+    "te": "మీ లక్షణాల గురించి నాకు కొంచెం వివరంగా చెప్పగలరా?",
+    "mr": "तुम्ही मला तुमच्या लक्षणांबद्दल अधिक सांगू शकता का?",
+    "ta": "உங்கள் அறிகுறிகளைப் பற்றி மேலும் சில விவரங்களைக் கூற முடியுமா?",
+    "ur": "کیا آپ مجھے اپنے علامات के बारे में अधिक बता सकते हैं?",
+    "gu": "શું તમે મને તમારા લક્ષણો વિશે વધુ જણાવી શકો છો?",
+    "kn": "ನಿಮ್ಮ ರೋಗಲಕ್ಷಣಗಳ ಬಗ್ಗೆ ನನಗೆ ಇನ್ನೂ ಹೆಚ್ಚಿನ ಮಾಹಿತಿ ನೀಡಬಹುದೇ?",
+    "or": "ଆପଣ ଆପଣଙ୍କର ଲକ୍ଷଣ ବିଷୟରେ ମତେ ଆଉ କିଛି କହିପାରିବେ କି?",
+    "ml": "നിങ്ങളുടെ ലക്ഷണങ്ങളെക്കുറിച്ച് കൂടുതൽ പറയാമോ?",
+    "as": "আপোনাৰ লক্ষণসমূহৰ বিষয়ে মোক অলপ বহলাই ক’ব পাৰিবনে?"
+}
+
+
 class GroqClient:
 	def __init__(self):
 		self._client = Groq(api_key=settings.groq_api_key.get_secret_value())
@@ -25,7 +43,7 @@ class GroqClient:
 			)
 			return resp.text
 		except Exception as e:
-			logger.error("Groq Whisper transcription failed: %v", e)
+			logger.error("Groq Whisper transcription failed: %s", str(e))
 			raise e
 
 	def generate_next_question(self, context_messages: list[dict], language: str = "en") -> str:
@@ -35,8 +53,11 @@ class GroqClient:
 			"from the patient regarding their symptoms. Ask one adaptive question at a time. Do not use form-like or static scripts. "
 			"If the patient has already provided information (e.g. they stated how long they had a cough), DO NOT ask them again "
 			"about that detail. Ask about other relevant symptoms (e.g. fever, breathing issues, pain) or severity. "
-			"Crucially, you must respond ONLY in the requested language (either Hindi, Punjabi, or English). "
-			f"The requested response language is: {language}."
+			"Crucially, you must respond ONLY in the requested language. "
+			f"Supported languages: Hindi (hi), Marathi (mr), Bengali (bn), Assamese (as), "
+			f"Punjabi (pa), Gujarati (gu), Odia (or), Tamil (ta), Telugu (te), "
+			f"Kannada (kn), Malayalam (ml), Urdu (ur), English (en). "
+			f"The requested response language code is: {language}."
 		)
 
 		messages = [{"role": "system", "content": system_prompt}] + context_messages
@@ -50,14 +71,8 @@ class GroqClient:
 			)
 			return resp.choices[0].message.content.strip()
 		except Exception as e:
-			logger.error("Groq LLM question generation failed: %v", e)
-			# Fallback questions based on language
-			fallbacks = {
-				"hi": "क्या आप मुझे अपने लक्षणों के बारे में और बता सकते हैं?",
-				"pa": "ਕੀ ਤੁਸੀਂ ਮੈਨੂੰ ਆਪਣੇ ਲੱਛਣਾਂ ਬਾਰੇ ਹੋਰ ਦੱਸ ਸਕਦੇ ਹੋ?",
-				"en": "Can you tell me more about your symptoms?"
-			}
-			return fallbacks.get(language, fallbacks["en"])
+			logger.error("Groq LLM question generation failed: %s", str(e))
+			return _FALLBACK_QUESTIONS.get(language, _FALLBACK_QUESTIONS["en"])
 
 	def extract_symptoms(self, full_transcript: str) -> dict:
 		"""Extract structured symptoms, severity, temperature, and condition category."""
@@ -86,7 +101,7 @@ class GroqClient:
 			content = resp.choices[0].message.content.strip()
 			return json.loads(content)
 		except Exception as e:
-			logger.error("Structured symptom extraction failed: %v", e)
+			logger.error("Structured symptom extraction failed: %s", str(e))
 			return {
 				"condition_category": "General Checkup",
 				"symptoms": [],
@@ -123,5 +138,5 @@ class GroqClient:
 			)
 			return resp.choices[0].message.content.strip()
 		except Exception as e:
-			logger.error("Clinical report generation failed: %v", e)
+			logger.error("Clinical report generation failed: %s", str(e))
 			return "Failed to generate AI clinical report. Please review the patient's timeline details directly."

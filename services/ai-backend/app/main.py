@@ -410,7 +410,19 @@ class SummaryRequest(BaseModel):
 
 @app.post("/api/summary/{history_id}")
 async def summarize_patient_history(history_id: str, req: SummaryRequest):
-	# 1. Format the events into text representation
+	# 1. Fetch previous summary from Go backend
+	previous_summary = None
+	try:
+		go_history_url = settings.go_backend_url + f"/api/histories/{history_id}"
+		async with httpx.AsyncClient() as client:
+			resp = await client.get(go_history_url, headers={"X-Internal-Call": "true"}, timeout=5.0)
+			if resp.status_code == 200:
+				hdata = resp.json()
+				previous_summary = hdata.get("report")
+	except Exception as e:
+		logger.error(f"Error fetching previous summary from Go backend: {e}")
+
+	# 2. Format the events into text representation
 	events_text = ""
 	for idx, evt in enumerate(req.events):
 		etype = evt.get("type", "unknown")
@@ -422,24 +434,52 @@ async def summarize_patient_history(history_id: str, req: SummaryRequest):
 		elif etype == "message":
 			events_text += f"[{idx+1}] {evt.get('role', 'unknown').capitalize()}: '{evt.get('content', '')}'\n"
 
+	# 3. If previous summary not found, use the last timeline event and update checking symptoms in Go backend
+	if not previous_summary:
+		last_symptom = None
+		for evt in reversed(req.events):
+			if evt.get("type") == "timeline_event" and evt.get("symptom"):
+				last_symptom = evt.get("symptom")
+				break
+		
+		symptom_suffix = last_symptom.strip() if last_symptom else "General"
+		new_category = f"Checking Symptoms - {symptom_suffix.capitalize()}"
+		try:
+			go_update_url = settings.go_backend_url + f"/api/histories/{history_id}"
+			async with httpx.AsyncClient() as client:
+				await client.put(go_update_url, json={"condition_category": new_category}, headers={"X-Internal-Call": "true"}, timeout=5.0)
+				logger.info(f"Updated condition category to: {new_category}")
+		except Exception as e:
+			logger.error(f"Error updating condition category in Go backend: {e}")
+
 	summary = None
-	# 2. Call NVIDIA summarizer
+	# 4. Call NVIDIA summarizer
 	try:
-		summary = nvidia_client.summarize_history(events_text)
+		summary = nvidia_client.summarize_history(events_text, previous_summary)
 	except Exception as e:
 		logger.warning(f"NVIDIA summarization failed: {e}. Falling back to Groq...")
-		# 3. Fallback to Groq
+		# 5. Fallback to Groq
 		try:
-			system_prompt = (
-				"You are an expert clinical summarizer. Summarize the patient pre-screening events "
-				"and dialogue history into a professional, concise clinical summary. "
-				"Highlight chief complaints, severity, timeline, and observations. Do not make diagnostic claims."
-			)
+			if previous_summary:
+				system_prompt = (
+					"You are an expert clinical summarizer. You are provided with a previous clinical summary and new patient pre-screening events. "
+					"Update and extend the previous clinical summary by incorporating the new events, maintaining a professional, concise format. "
+					"Do not make diagnostic claims."
+				)
+				user_content = f"Previous summary:\n{previous_summary}\n\nNew events:\n{events_text}"
+			else:
+				system_prompt = (
+					"You are an expert clinical summarizer. Summarize the patient pre-screening events "
+					"and dialogue history into a professional, concise clinical summary. "
+					"Highlight chief complaints, severity, timeline, and observations. Do not make diagnostic claims."
+				)
+				user_content = f"Here is the history to summarize:\n{events_text}"
+
 			resp = groq_client._client.chat.completions.create(
 				model="llama-3.3-70b-versatile",
 				messages=[
 					{"role": "system", "content": system_prompt},
-					{"role": "user", "content": f"Here is the history to summarize:\n{events_text}"}
+					{"role": "user", "content": user_content}
 				],
 				temperature=0.3,
 				max_tokens=500
@@ -450,7 +490,7 @@ async def summarize_patient_history(history_id: str, req: SummaryRequest):
 			logger.error(f"Groq summarization fallback also failed: {e2}")
 			raise HTTPException(status_code=500, detail="Both NVIDIA and Groq summarization failed")
 
-	# 4. Save the summary back to Go backend report endpoint
+	# 6. Save the summary back to Go backend report endpoint
 	if summary:
 		try:
 			go_report_url = settings.go_backend_url + f"/api/histories/{history_id}/report"

@@ -11,6 +11,7 @@ export default function PatientAiPage() {
 	const [inputRoomId, setInputRoomId] = useState("");
 	const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
 	const [patientToken, setPatientToken] = useState<string | undefined>(undefined);
+	const [language, setLanguage] = useState<string>("en");
 
 	// Load shared context synced via WS and Go db
 	const { context, loading, error, reloadContext } = usePatientContext(activeRoomId, patientToken);
@@ -73,9 +74,30 @@ export default function PatientAiPage() {
 					<span className="text-orange-500">TRUE</span>
 					<span className="text-neutral-900 -ml-2">VOICE</span>
 				</div>
-				<span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">
-					Patient AI Companion
-				</span>
+				<div className="flex items-center gap-4">
+					<span className="text-[10px] font-mono uppercase tracking-widest text-neutral-400">
+						Patient AI Companion
+					</span>
+					<select
+						value={language}
+						onChange={(e) => setLanguage(e.target.value)}
+						className="bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 text-xs font-semibold text-neutral-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
+					>
+						<option value="en">English (EN)</option>
+						<option value="hi">हिंदी (Hindi)</option>
+						<option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+						<option value="bn">বাংলা (Bengali)</option>
+						<option value="te">తెలుగు (Telugu)</option>
+						<option value="mr">मराठी (Marathi)</option>
+						<option value="ta">தமிழ் (Tamil)</option>
+						<option value="ur">اردو (Urdu)</option>
+						<option value="gu">ગુજરાતી (Gujarati)</option>
+						<option value="kn">ಕನ್ನಡ (Kannada)</option>
+						<option value="or">ଓଡ଼ିଆ (Odia)</option>
+						<option value="ml">മലയാളം (Malayalam)</option>
+						<option value="as">অসমীয়া (Assamese)</option>
+					</select>
+				</div>
 			</header>
 
 			{/* Main Grid Layout */}
@@ -121,6 +143,7 @@ export default function PatientAiPage() {
 									roomId={activeRoomId}
 									patientToken={patientToken}
 									onTranscript={() => reloadContext()}
+									language={language}
 								/>
 							</section>
 
