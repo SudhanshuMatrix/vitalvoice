@@ -1,11 +1,10 @@
 const CACHE_NAME = "truevoice-cache-v1";
 const ASSETS_TO_CACHE = [
 	"/",
-	"/login",
-	"/signup",
-	"/globals.css",
 	"/manifest.json",
-	"/pcm-worklet.js"
+	"/pcm-worklet.js",
+	"/icons/icon-192.png",
+	"/icons/icon-512.png"
 ];
 
 // Install Event: cache static resources

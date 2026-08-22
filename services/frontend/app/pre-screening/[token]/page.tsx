@@ -177,6 +177,15 @@ export default function PatientPreScreening() {
 	const [historyDetails, setHistoryDetails] = useState<any>(null);
 	const [loadingDetails, setLoadingDetails] = useState(false);
 
+	const flatPrescriptions = (historyDetails?.prescriptions || []).flatMap((p: any) =>
+		(p.items || []).map((item: any) => ({
+			...item,
+			id: p.id,
+			status: p.status,
+			created_at: p.created_at
+		}))
+	);
+
 	const fetchPatientHistoryDetails = async (hId: string, pToken: string) => {
 		setLoadingDetails(true);
 		try {
@@ -241,24 +250,17 @@ export default function PatientPreScreening() {
 	const fetchAccessRequests = async () => {
 		if (!historyId || !patientToken) return;
 		try {
-			const res = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}?patient_token=${patientToken}`);
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}?patient_token=${patientToken}&t=${Date.now()}`);
 			if (res.ok) {
 				const data = await res.json();
-				// Find any pending access requests
-				// In this mock, we can request access and return details.
-				// For the prototype, we fetch minimal details which includes doctor access status
-				if (data.access_granted === false || (data.access_status && data.access_status === "pending")) {
-					// We check if a request_id exists in doctor patients list or load it
+				if (data.access_requests) {
+					setAccessRequests(data.access_requests);
+				} else {
+					setAccessRequests([]);
 				}
-				
-				// Let's query requests from histories endpoints if they are present.
-				// Since we load the full record, let's list access request if present.
-				// To simulate access requests, we query the Go database.
-				// We'll fetch access requests that are pending for this history.
-				// Since histories schema lists access requests, we can retrieve them.
 			}
 		} catch (err) {
-			console.error(err);
+			console.error("Error fetching access requests:", err);
 		}
 	};
 
@@ -472,16 +474,20 @@ export default function PatientPreScreening() {
 		}
 	};
 
-	// Accept doctor access request
-	const handleConsentResponse = async (accept: boolean) => {
+	// Accept/Decline doctor access request
+	const handleConsentResponse = async (requestId: string, accept: boolean) => {
 		if (!historyId || !patientToken) return;
 		try {
-			const listRes = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}?patient_token=${patientToken}`);
-			if (listRes.ok) {
-				// Accept access request simulation
+			const action = accept ? "accept" : "decline";
+			const res = await fetch(`${BACKEND_HTTP}/api/access-requests/${requestId}/${action}?patient_token=${patientToken}`, {
+				method: "POST",
+			});
+			if (res.ok) {
+				fetchAccessRequests();
+				fetchPatientHistoryDetails(historyId, patientToken);
 			}
 		} catch (err) {
-			console.error(err);
+			console.error("Failed to respond to consent request:", err);
 		}
 	};
 
@@ -540,12 +546,14 @@ export default function PatientPreScreening() {
 
 			{/* Top Bar with Language Switcher */}
 			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-6 py-4 flex items-center justify-between">
-				<div className="flex items-center gap-2 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
-					<span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
-						<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
-					</span>
-					<span className="text-orange-500">TRUE</span>
-					<span className="text-neutral-900 -ml-2">VOICE</span>
+				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
+					<img
+						src="/images/logo/logo.jpeg"
+						alt="TrueVoice Logo"
+						className="h-5 w-5 rounded object-cover shrink-0"
+					/>
+					<span className="text-orange-500 ml-1">TRUE</span>
+					<span className="text-neutral-900 -ml-1">VOICE</span>
 				</div>
 
 				<div className="flex items-center gap-4">
@@ -718,6 +726,33 @@ export default function PatientPreScreening() {
 									</button>
 								</div>
 
+								{/* Conversation History */}
+								{chatHistory.length > 0 && (
+									<div className="border-t border-neutral-100 pt-4 text-left">
+										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk'] mb-3">
+											Checkup Chat History
+										</h4>
+										<div className="flex flex-col gap-3 max-h-60 overflow-y-auto pr-2">
+											{chatHistory.map((msg, idx) => (
+												<div
+													key={idx}
+													className={cn(
+														"p-3 rounded-xl max-w-[85%] text-xs leading-relaxed",
+														msg.role === "user"
+															? "bg-neutral-100 self-end text-neutral-800 ml-auto"
+															: "bg-orange-50/50 self-start text-neutral-900 border-l-2 border-orange-400"
+													)}
+												>
+													<div className="text-[9px] font-mono text-neutral-400 uppercase mb-1">
+														{msg.role === "user" ? "You" : ASSISTANT_NAME}
+													</div>
+													<p>{msg.content}</p>
+												</div>
+											))}
+										</div>
+									</div>
+								)}
+
 								{/* Patient Details Form */}
 								{historyId && !historyDetails && (
 									<form onSubmit={handleSaveProfile} className="border-t border-neutral-100 pt-4 space-y-3">
@@ -774,19 +809,19 @@ export default function PatientPreScreening() {
 
 								{/* File upload */}
 								{historyId && (
-									<div className="border-t border-neutral-100 pt-4 space-y-3">
+									<div className="border-t border-neutral-100 pt-4 space-y-3 text-left">
 										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
-											{t.uploadHeader}
+											Upload X-Rays, CT Scans & Diagnostic Reports
 										</h4>
 										<p className="text-[10px] text-neutral-400 leading-normal">
-											{t.uploadDesc}
+											Directly share image files (photos of scans or prescriptions) or PDFs of reports with your doctor.
 										</p>
 										<div className="flex items-center gap-3">
 											<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
 												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
 													<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
 												</svg>
-												{t.selectFile}
+												Select File / Photo
 												<input
 													type="file"
 													accept="image/*,application/pdf"
@@ -794,9 +829,28 @@ export default function PatientPreScreening() {
 													className="hidden"
 												/>
 											</label>
-											{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">{t.uploadProgress}</span>}
-											{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">{t.success}</span>}
+											{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">Uploading...</span>}
+											{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">Uploaded successfully!</span>}
 										</div>
+
+										{/* List of uploaded files */}
+										{historyDetails?.attachments && historyDetails.attachments.length > 0 && (
+											<div className="mt-3 space-y-2 pt-2 border-t border-neutral-50">
+												<div className="text-[9px] font-bold text-neutral-400 uppercase tracking-wider">Uploaded Documents:</div>
+												<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+													{historyDetails.attachments.map((file: any) => (
+														<div key={file.id} className="border border-neutral-200/60 rounded-xl p-2.5 bg-neutral-50/30 flex items-center justify-between gap-2 text-[10px]">
+															<span className="font-semibold text-neutral-700 truncate" title={file.original_name}>
+																{file.original_name}
+															</span>
+															<span className="bg-neutral-200/60 rounded px-1.5 py-0.5 text-[8px] font-bold text-neutral-500 uppercase shrink-0">
+																{file.type}
+															</span>
+														</div>
+													))}
+												</div>
+											</div>
+										)}
 									</div>
 								)}
 							</div>
@@ -805,6 +859,42 @@ export default function PatientPreScreening() {
 						{/* Right Column: Patient Profile & Biomarkers */}
 						{historyDetails && (
 							<div className="flex flex-col gap-6">
+								{/* Pending Access Requests */}
+								{accessRequests.length > 0 && (
+									<div className="flex flex-col gap-3">
+										{accessRequests.map((req) => (
+											<div key={req.id} className="bg-amber-50/20 border border-amber-200 rounded-2xl p-5 shadow-sm text-left">
+												<h3 className="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2 flex items-center gap-1.5">
+													<span className="relative flex h-2 w-2">
+														<span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 tv-pulse-dot" />
+														<span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+													</span>
+													{t.consentHeader || "Access Request"}
+												</h3>
+												<p className="text-xs text-neutral-600 leading-relaxed mb-4">
+													<strong>{req.doctor_name || "Doctor"}</strong> {t.consentDesc || "wants to view your checkup history."}
+												</p>
+												<div className="flex gap-2">
+													<button
+														type="button"
+														onClick={() => handleConsentResponse(req.id, true)}
+														className="flex-1 rounded-lg bg-neutral-950 text-white py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+													>
+														{t.accept || "Grant Access"}
+													</button>
+													<button
+														type="button"
+														onClick={() => handleConsentResponse(req.id, false)}
+														className="flex-1 rounded-lg border border-neutral-200 bg-white text-neutral-600 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors"
+													>
+														{t.decline || "Decline"}
+													</button>
+												</div>
+											</div>
+										))}
+									</div>
+								)}
+
 								{/* Patient Summary Header */}
 								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
 									<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4">
@@ -929,18 +1019,26 @@ export default function PatientPreScreening() {
 								)}
 
 								{/* Active Prescriptions */}
-								{historyDetails.prescriptions && historyDetails.prescriptions.length > 0 && (
-									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+								{flatPrescriptions.length > 0 && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-left">
 										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
-											Prescriptions
+											Prescribed Medications
 										</h3>
-										<div className="space-y-2">
-											{historyDetails.prescriptions.map((presc: any) => (
-												<div key={presc.id} className="p-2.5 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
-													<div className="font-bold text-neutral-800">{presc.medicine_name || presc.name}</div>
-													<div className="text-[10px] text-neutral-500 mt-0.5">
-														{presc.dose} · {presc.frequency} · {presc.duration}
+										<div className="space-y-3">
+											{flatPrescriptions.map((presc: any, idx: number) => (
+												<div key={presc.id || idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
+													<div className="font-bold text-neutral-800">{presc.medicine_name}</div>
+													{presc.generic_name && (
+														<div className="text-[10px] text-neutral-400 mt-0.5">{presc.generic_name}</div>
+													)}
+													<div className="text-[10px] text-neutral-500 mt-1 font-mono">
+														{presc.dose} · {presc.frequency} · {presc.duration} ({presc.timing_instruction})
 													</div>
+													{presc.notes && (
+														<div className="text-[9px] text-neutral-400 mt-1.5 italic">
+															Note: {presc.notes}
+														</div>
+													)}
 												</div>
 											))}
 										</div>
@@ -949,7 +1047,7 @@ export default function PatientPreScreening() {
 
 								{/* Clinical Summary */}
 								{historyDetails.report && (
-									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-xs leading-relaxed">
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-xs leading-relaxed text-left">
 										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
 											Clinical Summary
 										</h3>

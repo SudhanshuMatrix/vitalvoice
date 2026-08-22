@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { BlurFade } from "@/components/ui/blur-fade";
@@ -12,6 +12,7 @@ import { DotPattern } from "@/components/ui/dot-pattern";
 import { Marquee } from "@/components/ui/marquee";
 import { cn } from "@/lib/utils";
 import { BACKEND_HTTP } from "@/lib/types";
+import { usePwaInstall } from "@/hooks/usePwaInstall";
 
 /* -------------------------------------------------------------------------- */
 /* Waveform                                                                   */
@@ -413,11 +414,134 @@ const PARTNERS: {
   { name: "Next.js", role: "Clinician dashboard · App Router", Mark: NextMark },
 ];
 
+/* -------------------------------------------------------------------------- */
+/* Team Slider Components                                                     */
+/* -------------------------------------------------------------------------- */
+
+const TEAM_MEMBERS = [
+  {
+    name: "Sudhanshu Kumar",
+    role: "UI/UX and Backend Engineer",
+    image: "/images/team/1.jpeg",
+    initials: "SK",
+    bg: "#e95f2a",
+  },
+  {
+    name: "Samir Kumar",
+    role: "Frontend Engineer",
+    image: "/images/team/2.jpeg",
+    initials: "SK",
+  },
+  {
+    name: "Deepali Kumari",
+    role: "Not Decided",
+    image: "",
+    initials: "DK",
+  },
+  {
+    name: "Himanshu Kumar",
+    role: "PPT and Documentation",
+    image: "/images/team/4.jpeg",
+    initials: "HK",
+  },
+  {
+    name: "Kanak Tiwari",
+    role: "Not Decided",
+    image: "",
+    initials: "KT",
+  },
+  {
+    name: "Khushi",
+    role: "Product Manager",
+    image: "",
+    initials: "K",
+  },
+];
+
+function TeamMemberCard({ member }: { member: typeof TEAM_MEMBERS[0] }) {
+  const [imageError, setImageError] = useState(false);
+  const hasImage = !!member.image && !imageError;
+
+  return (
+    <div className="flex-none w-64 md:w-72 rounded-2xl border border-neutral-200 bg-white p-4 shadow-[0_1px_0_rgba(0,0,0,0.04)] overflow-hidden transition-all duration-300 hover:border-neutral-900 hover:shadow-md">
+      <div 
+        className="relative aspect-[4/5] w-full rounded-xl overflow-hidden flex items-center justify-center group mb-4"
+        style={{ backgroundColor: member.bg || "#0a0a0a" }}
+      >
+        {/* Skeleton / No Profile Image Placeholder */}
+        {!hasImage && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-neutral-950 p-4">
+            {/* Grid Pattern Background */}
+            <DotPattern
+              className="text-neutral-800 opacity-40 [mask-image:radial-gradient(ellipse_at_center,white_30%,transparent_75%)]"
+              width={12}
+              height={12}
+              cr={0.8}
+            />
+            {/* SVG Profile Skeleton */}
+            <div className="relative flex items-center justify-center h-20 w-20 rounded-full bg-neutral-900 border border-neutral-800 text-neutral-500 shadow-inner mb-3">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="opacity-80">
+                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <div className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-neutral-950 border border-neutral-800 font-['Space_Grotesk'] text-[10px] font-bold text-orange-500">
+                {member.initials}
+              </div>
+            </div>
+            <span className="text-[9px] font-mono text-neutral-500 uppercase tracking-widest">
+              Profile Skeleton
+            </span>
+          </div>
+        )}
+
+        {/* Member profile image */}
+        {!!member.image && !imageError && (
+          <img
+            src={member.image}
+            alt={member.name}
+            onError={() => setImageError(true)}
+            className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        )}
+      </div>
+
+      <div className="flex flex-col">
+        <span className="font-['Space_Grotesk'] text-lg font-bold tracking-tight text-neutral-900">
+          {member.name}
+        </span>
+        <span className="text-xs font-semibold text-orange-500 mt-0.5">
+          {member.role}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function TrueVoiceLanding() {
+  const { isInstallable, isIos, isStandalone } = usePwaInstall();
+  const showInstallBtn = !isStandalone && (isInstallable || isIos);
+
+  const handleInstallClick = () => {
+    window.dispatchEvent(new CustomEvent("show-pwa-install-prompt"));
+  };
+
   const [aadhaarID, setAadhaarID] = useState("");
   const [aadhaarHistories, setAadhaarHistories] = useState<any[]>([]);
   const [aadhaarLoading, setAadhaarLoading] = useState(false);
   const [aadhaarError, setAadhaarError] = useState<string | null>(null);
+
+  const teamSliderRef = useRef<HTMLDivElement>(null);
+
+  const scrollTeam = (direction: "left" | "right") => {
+    if (teamSliderRef.current) {
+      const { scrollLeft, clientWidth } = teamSliderRef.current;
+      const scrollAmount = clientWidth * 0.75;
+      teamSliderRef.current.scrollTo({
+        left: direction === "left" ? scrollLeft - scrollAmount : scrollLeft + scrollAmount,
+        behavior: "smooth",
+      });
+    }
+  };
 
   const handleAadhaarLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -453,13 +577,15 @@ export default function TrueVoiceLanding() {
       <header className="relative z-50 flex items-center justify-between px-6 md:px-10 py-5 border-b border-neutral-100">
         <Link
           href="/"
-          className="flex items-center gap-2.5 font-['Space_Grotesk'] text-[17px] font-bold tracking-tight"
+          className="flex items-center gap-2 font-['Space_Grotesk'] text-[17px] font-bold tracking-tight"
         >
-          <span className="relative inline-block h-2.5 w-2.5 rounded-full bg-orange-500">
-            <span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
-          </span>
-          <span className="text-orange-500">TRUE</span>
-          <span className="text-neutral-900 -ml-2.5">VOICE</span>
+          <img
+            src="/images/logo/logo.jpeg"
+            alt="TrueVoice Logo"
+            className="h-6 w-6 rounded-md object-cover shrink-0"
+          />
+          <span className="text-orange-500 ml-1">TRUE</span>
+          <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
 
         <nav className="flex items-center gap-4 md:gap-8 text-[10px] md:text-[11px] font-bold uppercase tracking-[0.22em]">
@@ -469,6 +595,14 @@ export default function TrueVoiceLanding() {
           <Link href="/in-person" className="hidden md:inline-block text-neutral-500 hover:text-neutral-900 transition-colors">
             In-person
           </Link>
+          {showInstallBtn && (
+            <button
+              onClick={handleInstallClick}
+              className="text-orange-500 hover:text-orange-600 transition-colors cursor-pointer font-bold uppercase tracking-[0.22em] text-[10px] md:text-[11px]"
+            >
+              Install App
+            </button>
+          )}
           <Link href="/login" className="text-orange-500 hover:text-orange-600 transition-colors">
             Doctor Portal
           </Link>
@@ -828,6 +962,67 @@ export default function TrueVoiceLanding() {
         </div>
       </section>
 
+      {/* ------------------------------------------------------------------ */}
+      {/* Team Members Slider                                                */}
+      {/* ------------------------------------------------------------------ */}
+      <section className="border-t border-neutral-100 bg-white py-16 md:py-20">
+        <div className="max-w-6xl mx-auto px-6 md:px-10">
+          <BlurFade inView>
+            <div className="flex items-end justify-between mb-10 flex-wrap gap-4">
+              <div>
+                <div className="text-[10px] font-bold tracking-[0.25em] uppercase text-orange-500 mb-2">
+                  · Who we are
+                </div>
+                <h2 className="font-['Space_Grotesk'] text-3xl md:text-5xl font-bold tracking-tight">
+                  Meet the minds
+                  <br />
+                  <span className="text-neutral-400">behind TrueVoice.</span>
+                </h2>
+              </div>
+              
+              {/* Controls */}
+              <div className="flex gap-2">
+                <button
+                  onClick={() => scrollTeam("left")}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900 hover:border-neutral-900 transition-colors cursor-pointer"
+                  aria-label="Previous team member"
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <path d="M11.25 13.5L6.75 9l4.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+                <button
+                  onClick={() => scrollTeam("right")}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-900 hover:border-neutral-900 transition-colors cursor-pointer"
+                  aria-label="Next team member"
+                >
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <path d="M6.75 13.5l4.5-4.5-4.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </BlurFade>
+
+          <BlurFade inView delay={0.1}>
+            <div
+              ref={teamSliderRef}
+              className="flex gap-6 overflow-x-auto pb-6 scroll-smooth no-scrollbar"
+              style={{
+                scrollSnapType: "x mandatory",
+                WebkitOverflowScrolling: "touch",
+              }}
+            >
+              {TEAM_MEMBERS.map((member) => (
+                <div key={member.name} style={{ scrollSnapAlign: "start" }}>
+                  <TeamMemberCard member={member} />
+                </div>
+              ))}
+            </div>
+          </BlurFade>
+        </div>
+      </section>
+
       {/* Returning Patient Aadhaar Portal */}
       <section className="border-t border-neutral-100 bg-neutral-50/30 py-16 text-center">
         <div className="max-w-md mx-auto px-6">
@@ -892,9 +1087,13 @@ export default function TrueVoiceLanding() {
       <footer className="border-t border-neutral-100 px-6 md:px-10 py-8">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
           <div className="flex items-center justify-center md:justify-start gap-2 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
-            <span className="h-1.5 w-1.5 rounded-full bg-orange-500" />
-            <span className="text-orange-500">TRUE</span>
-            <span className="text-neutral-900 -ml-1.5">VOICE</span>
+            <img
+              src="/images/logo/logo.jpeg"
+              alt="TrueVoice Logo"
+              className="h-5 w-5 rounded object-cover shrink-0"
+            />
+            <span className="text-orange-500 ml-1">TRUE</span>
+            <span className="text-neutral-900 -ml-1">VOICE</span>
           </div>
           <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-400">
             Built for SIH 2025 · Voice AI Patient Pre-Screening & Doctor Assistance

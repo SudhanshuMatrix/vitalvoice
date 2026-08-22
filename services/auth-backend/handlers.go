@@ -414,20 +414,26 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 
 	// Load full record
 	var history struct {
-		ID                string      `json:"id"`
-		DoctorID          *string     `json:"doctor_id,omitempty"`
-		ConditionCategory string      `json:"condition_category"`
-		PatientName       string      `json:"patient_name"`
-		PatientToken      string      `json:"patient_token"`
-		CreatedAt         time.Time   `json:"created_at"`
-		LastUpdate        time.Time   `json:"last_update"`
-		AccessGranted     bool        `json:"access_granted"`
+		ID                string        `json:"id"`
+		DoctorID          *string       `json:"doctor_id,omitempty"`
+		ConditionCategory string        `json:"condition_category"`
+		PatientName       string        `json:"patient_name"`
+		PatientToken      string        `json:"patient_token"`
+		CreatedAt         time.Time     `json:"created_at"`
+		LastUpdate        time.Time     `json:"last_update"`
+		AccessGranted     bool          `json:"access_granted"`
 		Timeline          []interface{} `json:"timeline"`
 		Messages          []interface{} `json:"messages"`
 		Prescriptions     []interface{} `json:"prescriptions"`
 		Attachments       []interface{} `json:"attachments"`
-		Report            *string     `json:"report,omitempty"`
+		Report            *string       `json:"report,omitempty"`
+		AccessRequests    []interface{} `json:"access_requests"`
 	}
+	history.Timeline = []interface{}{}
+	history.Messages = []interface{}{}
+	history.Prescriptions = []interface{}{}
+	history.Attachments = []interface{}{}
+	history.AccessRequests = []interface{}{}
 
 	var docID sql.NullString
 	var cond sql.NullString
@@ -593,6 +599,26 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	errRep := DB.QueryRow("SELECT content FROM reports WHERE health_history_id = $1", id).Scan(&reportContent)
 	if errRep == nil {
 		history.Report = &reportContent
+	}
+
+	// Load pending access requests (for patient response)
+	arRows, errAr := DB.Query(`
+		SELECT ar.id, dp.name, ar.status 
+		FROM access_requests ar
+		JOIN doctor_profiles dp ON dp.user_id = ar.doctor_id
+		WHERE ar.health_history_id = $1 AND ar.status = 'pending'`, id)
+	if errAr == nil {
+		defer arRows.Close()
+		for arRows.Next() {
+			var req struct {
+				ID         string `json:"id"`
+				DoctorName string `json:"doctor_name"`
+				Status     string `json:"status"`
+			}
+			if errScan := arRows.Scan(&req.ID, &req.DoctorName, &req.Status); errScan == nil {
+				history.AccessRequests = append(history.AccessRequests, req)
+			}
+		}
 	}
 
 	w.Header().Set("Content-Type", "application/json")

@@ -5,7 +5,7 @@ import { useEffect } from "react";
 export default function SWRegister() {
 	useEffect(() => {
 		if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-			window.addEventListener("load", () => {
+			const register = () => {
 				navigator.serviceWorker
 					.register("/sw.js")
 					.then((reg) => {
@@ -14,7 +14,14 @@ export default function SWRegister() {
 					.catch((err) => {
 						console.error("Service Worker registration failed: ", err);
 					});
-			});
+			};
+
+			if (document.readyState === "complete") {
+				register();
+			} else {
+				window.addEventListener("load", register);
+				return () => window.removeEventListener("load", register);
+			}
 		}
 	}, []);
 

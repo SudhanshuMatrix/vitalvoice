@@ -1,0 +1,11 @@
+Copy your team member profile images here.
+
+Ensure the files are named exactly as follows to match the slider configuration:
+- aarav_mehta.jpg
+- priya_sharma.jpg
+- vikram_malhotra.jpg
+- ananya_iyer.jpg
+- rohan_verma.jpg
+- meera_nair.jpg
+
+If you prefer different image formats (like .png or .webp) or different names, you can update their values in the `TEAM_MEMBERS` array in `services/frontend/app/page.tsx`.

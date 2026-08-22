@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
@@ -19,9 +19,27 @@ export const metadata: Metadata = {
   title: "TrueVoice — Clinical Voice Intelligence",
   description:
     "Patients minimize. Voices don't. Live voice biomarker concordance for GPs.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/images/favicon/favicon.ico",
+    shortcut: "/images/favicon/favicon.ico",
+    apple: "/images/favicon/favicon-96x96.png",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "TrueVoice",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#f97316",
+  width: "device-width",
+  initialScale: 1,
 };
 
 import SWRegister from "@/components/SWRegister";
+import PwaInstallPrompt from "@/components/PwaInstallPrompt";
 
 export default function RootLayout({
   children,
@@ -35,6 +53,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <SWRegister />
+        <PwaInstallPrompt />
         {children}
       </body>
     </html>

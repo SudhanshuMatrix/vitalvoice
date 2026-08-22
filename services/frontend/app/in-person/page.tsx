@@ -103,7 +103,7 @@ export default function InPersonConsultation() {
       <header className="relative z-10 flex items-center justify-between px-6 md:px-10 py-5">
         <Link
           href="/"
-          className="flex items-center gap-2 font-['Space_Grotesk'] text-[15px] font-bold tracking-tight"
+          className="flex items-center gap-1.5 font-['Space_Grotesk'] text-[15px] font-bold tracking-tight"
         >
           <svg width="14" height="14" viewBox="0 0 14 14" fill="none" className="mr-1">
             <path
@@ -114,11 +114,13 @@ export default function InPersonConsultation() {
               strokeLinejoin="round"
             />
           </svg>
-          <span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
-            <span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
-          </span>
-          <span className="text-orange-500">TRUE</span>
-          <span className="text-neutral-900 -ml-2">VOICE</span>
+          <img
+            src="/images/logo/logo.jpeg"
+            alt="TrueVoice Logo"
+            className="h-5 w-5 rounded object-cover shrink-0"
+          />
+          <span className="text-orange-500 ml-1">TRUE</span>
+          <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
         <div className="hidden md:flex items-center gap-2 rounded-full border border-neutral-200 bg-white/70 px-3 py-1">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 tv-pulse-dot" />

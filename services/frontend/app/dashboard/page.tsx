@@ -934,12 +934,14 @@ export default function DoctorDashboard() {
 			{/* Header */}
 			<header className="relative z-40 border-b border-neutral-100 bg-white/85 backdrop-blur-sm px-6 py-4 flex items-center justify-between">
 				<div className="flex items-center gap-6 min-w-0">
-					<Link href="/" className="flex items-center gap-2 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
-						<span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
-							<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
-						</span>
-						<span className="text-orange-500">TRUE</span>
-						<span className="text-neutral-900 -ml-2">VOICE</span>
+					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
+						<img
+							src="/images/logo/logo.jpeg"
+							alt="TrueVoice Logo"
+							className="h-5 w-5 rounded object-cover shrink-0"
+						/>
+						<span className="text-orange-500 ml-1">TRUE</span>
+						<span className="text-neutral-900 -ml-1">VOICE</span>
 					</Link>
 					<span className="h-4 w-px bg-neutral-200 shrink-0 hidden md:block" />
 					{loadingDoctor ? (
