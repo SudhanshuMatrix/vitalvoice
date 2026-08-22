@@ -449,7 +449,7 @@ const TEAM_MEMBERS = [
     initials: "KT",
   },
   {
-    name: "Khuhsi Kumari",
+    name: "Khushi Kumari",
     role: "Presentation ",
     image: "",
     initials: "KK",
