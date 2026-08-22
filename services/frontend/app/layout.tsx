@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TrueVoice — Clinical Voice Intelligence",
+  title: "TrueVoice — Clinical Voice & Multi-Modal Pre-screening",
   description:
-    "Patients minimize. Voices don't. Live voice biomarker concordance for GPs.",
+    "An AI-driven pre-screening and diagnostic surface for patients and doctors, powered by Gemini Live and NVIDIA NIM.",
   manifest: "/manifest.json",
   icons: {
     icon: "/images/favicon/favicon.ico",

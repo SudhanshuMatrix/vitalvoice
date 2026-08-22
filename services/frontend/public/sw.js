@@ -35,20 +35,56 @@ self.addEventListener("activate", (event) => {
 
 // Fetch Event: Cache first / network fallback for static assets, network first for APIs
 self.addEventListener("fetch", (event) => {
-	const url = new URL(event.request.url);
-
-	// Exclude API requests and WebSockets from caching
-	if (url.pathname.startsWith("/api") || url.pathname.startsWith("/ws")) {
+	// Only handle GET requests (caching POST, PUT, DELETE, etc. is not supported by Cache API)
+	if (event.request.method !== "GET") {
 		return;
 	}
 
+	const url = new URL(event.request.url);
+
+	// Only handle HTTP and HTTPS requests to ignore browser extensions, data URLs, etc.
+	if (url.protocol !== "http:" && url.protocol !== "https:") {
+		return;
+	}
+
+	// Exclude API requests, WebSockets, dev hot-reloads, and webpack HMR from caching
+	if (
+		url.pathname.startsWith("/api") || 
+		url.pathname.startsWith("/ws") ||
+		url.pathname.includes("webpack-hmr") ||
+		url.pathname.includes("hot-update")
+	) {
+		return;
+	}
+
+	// Network First strategy for main document navigations to avoid build hash mismatches (blank page bugs)
+	if (event.request.mode === "navigate" || url.pathname === "/") {
+		event.respondWith(
+			fetch(event.request)
+				.then((networkResponse) => {
+					if (networkResponse && networkResponse.status === 200) {
+						const responseToCache = networkResponse.clone();
+						caches.open(CACHE_NAME).then((cache) => {
+							cache.put(event.request, responseToCache);
+						});
+					}
+					return networkResponse;
+				})
+				.catch(() => {
+					return caches.match(event.request);
+				})
+		);
+		return;
+	}
+
+	// Cache First strategy for images, icons, and local static scripts
 	event.respondWith(
 		caches.match(event.request).then((cachedResponse) => {
 			if (cachedResponse) {
 				return cachedResponse;
 			}
 			return fetch(event.request).then((networkResponse) => {
-				// Don't cache dynamic pages or external calls
+				// Don't cache dynamic pages, non-200, or external calls
 				if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== "basic") {
 					return networkResponse;
 				}

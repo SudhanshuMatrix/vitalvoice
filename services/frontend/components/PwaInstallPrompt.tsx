@@ -66,14 +66,14 @@ export default function PwaInstallPrompt() {
     <>
       {/* General Prompt Banner (for Android / Chrome desktop / etc.) */}
       {showPrompt && !isIos && isInstallable && (
-        <div className="fixed bottom-5 left-5 right-5 md:left-auto md:right-5 md:w-[380px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-5 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
               src="/images/logo/logo.jpeg"
               alt="TrueVoice Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <h4 className="font-['Space_Grotesk'] font-bold text-sm text-neutral-900">
                 Install TrueVoice App
               </h4>
@@ -82,18 +82,18 @@ export default function PwaInstallPrompt() {
               </p>
             </div>
           </div>
-          <div className="flex gap-2.5 text-xs font-bold font-['Space_Grotesk'] tracking-wider uppercase ml-13">
-            <button
-              onClick={handleInstall}
-              className="px-4 py-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white rounded-lg transition-colors cursor-pointer"
-            >
-              Install
-            </button>
+          <div className="flex justify-end gap-2.5 text-xs font-bold font-['Space_Grotesk'] tracking-wider uppercase">
             <button
               onClick={handleDismiss}
               className="px-4 py-2 border border-neutral-200 hover:bg-neutral-50 text-neutral-600 rounded-lg transition-colors cursor-pointer"
             >
               Later
+            </button>
+            <button
+              onClick={handleInstall}
+              className="px-4 py-2 bg-orange-500 hover:bg-orange-600 active:bg-orange-700 text-white rounded-lg transition-colors cursor-pointer"
+            >
+              Install
             </button>
           </div>
         </div>
@@ -101,14 +101,14 @@ export default function PwaInstallPrompt() {
 
       {/* iOS Prompt Banner (shown automatically to iOS users if not dismissed) */}
       {showPrompt && isIos && (
-        <div className="fixed bottom-5 left-5 right-5 md:left-auto md:right-5 md:w-[380px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-5 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
               src="/images/logo/logo.jpeg"
               alt="TrueVoice Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
-            <div>
+            <div className="min-w-0 flex-1">
               <h4 className="font-['Space_Grotesk'] font-bold text-sm text-neutral-900">
                 Add TrueVoice to Home Screen
               </h4>
