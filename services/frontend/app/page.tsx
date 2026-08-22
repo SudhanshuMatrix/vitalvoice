@@ -236,7 +236,7 @@ function DemoCard() {
               · Groq Llama-3.3 · 284 ms
             </span>
           </div>
-       <p className="text-xs md:text-sm text-neutral-800 leading-relaxed md:p-[9px] md:bg-yellow-100">
+    <p className="text-xs md:text-sm text-neutral-800 leading-relaxed md:p-[9px] bg-transparent md:bg-transparent">
   Patient self-reports positively but voice biomarkers indicate{" "}
   <span className="font-semibold text-red-700">sustained low mood</span>{" "}
   and{" "}
@@ -425,10 +425,10 @@ const TEAM_MEMBERS = [
     bg: "#e95f2a",
   },
   {
-    name: "Kanak Tiwari",
-    role: "Not Decided",
-    image: "",
-    initials: "KT",
+    name: "Himanshu Kumar",
+    role: "PPT and Documentation",
+    image: "/images/team/4.jpeg",
+    initials: "HK",
   },
   {
     name: "Samir Kumar",
@@ -443,10 +443,10 @@ const TEAM_MEMBERS = [
     initials: "DK",
   },
   {
-    name: "Himanshu Kumar",
-    role: "PPT and Documentation",
-    image: "/images/team/4.jpeg",
-    initials: "HK",
+    name: "Kanak Tiwari",
+    role: "Not Decided",
+    image: "",
+    initials: "KT",
   },
   {
     name: "Khusi Kumari",
