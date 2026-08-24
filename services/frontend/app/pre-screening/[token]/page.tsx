@@ -80,6 +80,130 @@ const TRANSLATIONS = {
 	},
 };
 
+const HealthProfileCard = ({ historyDetails }: { historyDetails: any }) => (
+	<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-left">
+		<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4 font-['Space_Grotesk']">
+			Patient Health Profile
+		</h3>
+		<div className="space-y-3">
+			<div>
+				<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Patient Name</div>
+				<div className="text-base font-bold text-neutral-900 mt-0.5">{historyDetails.patient_name || "Patient"}</div>
+			</div>
+			{historyDetails.aadhaar_id && (
+				<div className="border-t border-neutral-100 pt-2">
+					<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Aadhaar ID</div>
+					<div className="text-xs font-mono text-neutral-900 mt-0.5">xxxx-xxxx-{historyDetails.aadhaar_id.slice(-4)}</div>
+				</div>
+			)}
+			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+				<span className="text-xs text-neutral-500 font-medium">Status</span>
+				<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+					Authorized
+				</span>
+			</div>
+			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+				<span className="text-xs text-neutral-500 font-medium">Topic</span>
+				<span className="text-[10px] font-bold text-neutral-700">
+					{historyDetails.condition_category || "Checking Symptoms"}
+				</span>
+			</div>
+			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+				<span className="text-xs text-neutral-500 font-medium">Updated</span>
+				<span className="text-[10px] text-neutral-400 font-mono">
+					{new Date(historyDetails.last_update).toLocaleString("en-US", {
+						month: "numeric",
+						day: "numeric",
+						year: "numeric",
+						hour: "numeric",
+						minute: "2-digit",
+						hour12: true,
+					})}
+				</span>
+			</div>
+		</div>
+	</div>
+);
+
+const VoiceSignalsCard = ({ signal }: { signal: any }) => (
+	<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4 text-left">
+		<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+			Vocal Signals Observations
+		</h3>
+		<div className="grid grid-cols-3 gap-2 text-center">
+			<div className={cn(
+				"p-2 border rounded-lg",
+				signal.arousal > 0.6 ? "bg-red-50/60 border-red-200 text-red-700" :
+				signal.arousal < 0.4 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+				"bg-amber-50/60 border-amber-200 text-amber-700"
+			)}>
+				<div className="text-[8px] font-mono uppercase opacity-70">Arousal</div>
+				<div className="text-[10px] font-black mt-0.5">
+					{signal.arousal > 0.6 ? "HIGH" : signal.arousal < 0.4 ? "LOW" : "MEDIUM"}
+				</div>
+			</div>
+			<div className={cn(
+				"p-2 border rounded-lg",
+				signal.valence < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+				signal.valence > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+				"bg-amber-50/60 border-amber-200 text-amber-700"
+			)}>
+				<div className="text-[8px] font-mono uppercase opacity-70">Valence</div>
+				<div className="text-[10px] font-black mt-0.5">
+					{signal.valence > 0.6 ? "HIGH" : signal.valence < 0.4 ? "LOW" : "MEDIUM"}
+				</div>
+			</div>
+			<div className={cn(
+				"p-2 border rounded-lg",
+				signal.dominance < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
+				signal.dominance > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
+				"bg-amber-50/60 border-amber-200 text-amber-700"
+			)}>
+				<div className="text-[8px] font-mono uppercase opacity-70">Dominance</div>
+				<div className="text-[10px] font-black mt-0.5">
+					{signal.dominance > 0.6 ? "HIGH" : signal.dominance < 0.4 ? "LOW" : "MEDIUM"}
+				</div>
+			</div>
+		</div>
+
+		<div className="space-y-2.5 text-xs">
+			<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+				<span className="text-neutral-400">RMS Vocal Energy</span>
+				<span className={cn(
+					"font-bold px-2 py-0.5 rounded-full text-[10px]",
+					signal.energy > 0.15 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+				)}>
+					{signal.energy > 0.15 ? "HIGH" : "LOW"}
+				</span>
+			</div>
+			<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+				<span className="text-neutral-400">Pitch Variation</span>
+				<span className="font-bold text-neutral-700">{signal.pitch.toFixed(0)} Hz</span>
+			</div>
+			<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
+				<span className="text-neutral-400">Speaking Rate</span>
+				<span className={cn(
+					"font-bold px-2 py-0.5 rounded-full text-[10px]",
+					signal.speaking_rate > 150 ? "text-amber-700 bg-amber-50" :
+					signal.speaking_rate < 80 ? "text-red-700 bg-red-50" :
+					"text-emerald-700 bg-emerald-50"
+				)}>
+					{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}
+				</span>
+			</div>
+			<div className="flex justify-between items-center">
+				<span className="text-neutral-400">Pause Frequency</span>
+				<span className={cn(
+					"font-bold px-2 py-0.5 rounded-full text-[10px]",
+					signal.pause_ratio > 0.3 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
+				)}>
+					{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}
+				</span>
+			</div>
+		</div>
+	</div>
+);
+
 export default function PatientPreScreening() {
 	const params = useParams();
 	const router = useRouter();
@@ -88,6 +212,7 @@ export default function PatientPreScreening() {
 	const [doctorID, setDoctorID] = useState<string | null>(null);
 	const [language, setLanguage] = useState<"en" | "hi" | "pa">("en");
 	const [error, setError] = useState<string | null>(null);
+	const [resolvingToken, setResolvingToken] = useState(true);
 	
 	// Interview state
 	const [started, setStarted] = useState(false);
@@ -107,6 +232,9 @@ export default function PatientPreScreening() {
 	// Upload state
 	const [uploading, setUploading] = useState(false);
 	const [uploadSuccess, setUploadSuccess] = useState(false);
+	const [selectedFile, setSelectedFile] = useState<File | null>(null);
+	const [uploadTitle, setUploadTitle] = useState("");
+	const [uploadType, setUploadType] = useState("x-ray"); // default to x-ray
 	
 	// Consent request state
 	const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -217,22 +345,26 @@ export default function PatientPreScreening() {
 	// Resolve pre-screening token on load
 	useEffect(() => {
 		if (token) {
+			setResolvingToken(true);
 			fetch(`${BACKEND_HTTP}/api/pre-screening/${token}`)
 				.then((res) => {
 					if (!res.ok) throw new Error("Invalid or expired pre-screening link");
 					return res.json();
 				})
-				.then((data) => {
+				.then(async (data) => {
 					setDoctorID(data.doctor_id);
 					if (data.existing) {
 						setHistoryId(data.history_id);
 						setPatientToken(token);
+						await fetchPatientHistoryDetails(data.history_id, token);
 						setStarted(true);
-						fetchPatientHistoryDetails(data.history_id, token);
 					}
 				})
 				.catch((err) => {
 					setError(err.message);
+				})
+				.finally(() => {
+					setResolvingToken(false);
 				});
 		}
 	}, [token]);
@@ -445,18 +577,32 @@ export default function PatientPreScreening() {
 	};
 
 	// Record/Attachment Upload Handler
-	const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+	// Record/Attachment File Selection Handler
+	const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
-		if (!file || !historyId || !patientToken) return;
+		if (!file) return;
+		setSelectedFile(file);
+		// Strip extension from filename as a default title recommendation
+		const lastDotIdx = file.name.lastIndexOf('.');
+		const nameWithoutExt = lastDotIdx !== -1 ? file.name.substring(0, lastDotIdx) : file.name;
+		setUploadTitle(nameWithoutExt);
+		setUploadType(file.type.includes("image") ? "x-ray" : "other");
+	};
+
+	// Record/Attachment Actual Upload Handler
+	const handleActualUpload = async (e: React.FormEvent) => {
+		e.preventDefault();
+		if (!selectedFile || !historyId || !patientToken) return;
 
 		setUploading(true);
 		setUploadSuccess(false);
 
 		const formData = new FormData();
-		formData.append("file", file);
+		formData.append("file", selectedFile);
 		formData.append("health_history_id", historyId);
 		formData.append("patient_token", patientToken);
-		formData.append("type", file.type.includes("image") ? "x-ray" : "other");
+		formData.append("title", uploadTitle.trim() || selectedFile.name);
+		formData.append("type", uploadType);
 
 		try {
 			const res = await fetch(`${BACKEND_HTTP}/api/attachments/upload`, {
@@ -465,6 +611,9 @@ export default function PatientPreScreening() {
 			});
 			if (res.ok) {
 				setUploadSuccess(true);
+				setSelectedFile(null);
+				setUploadTitle("");
+				fetchPatientHistoryDetails(historyId, patientToken);
 				setTimeout(() => setUploadSuccess(false), 3000);
 			}
 		} catch (err) {
@@ -521,6 +670,21 @@ export default function PatientPreScreening() {
 		}
 	};
 
+	if (resolvingToken) {
+		return (
+			<div className="min-h-screen flex items-center justify-center bg-white text-neutral-900">
+				<span className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.12em] sm:tracking-[0.25em] text-neutral-400 flex flex-col sm:flex-row items-center gap-2">
+					<span>Loading TrueVoice Checkup</span>
+					<span className="flex gap-1 items-center justify-center pl-1">
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+					</span>
+				</span>
+			</div>
+		);
+	}
+
 	if (error) {
 		return (
 			<div className="min-h-screen bg-white flex flex-col items-center justify-center p-6 text-center">
@@ -545,7 +709,7 @@ export default function PatientPreScreening() {
 			/>
 
 			{/* Top Bar with Language Switcher */}
-			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-6 py-4 flex items-center justify-between">
+			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between">
 				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
 					<img
 						src="/images/logo/logo.jpeg"
@@ -556,11 +720,11 @@ export default function PatientPreScreening() {
 					<span className="text-neutral-900 -ml-1">VOICE</span>
 				</div>
 
-				<div className="flex items-center gap-4">
+				<div className="flex items-center gap-3 sm:gap-4 shrink-0">
 					{/* Online status indicator */}
 					<div className="flex items-center gap-1.5">
-						<span className={cn("h-1.5 w-1.5 rounded-full", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
-						<span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400">
+						<span className={cn("h-1.5 w-1.5 rounded-full shrink-0", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
+						<span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400 hidden sm:inline whitespace-nowrap">
 							{isOnline ? t.onlineStatus : t.offlineStatus}
 						</span>
 					</div>
@@ -569,7 +733,7 @@ export default function PatientPreScreening() {
 						<select
 							value={language}
 							onChange={(e) => setLanguage(e.target.value as any)}
-							className="bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 text-[10px] font-bold text-neutral-600 focus:outline-none focus:ring-1 focus:ring-orange-500"
+							className="bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 text-[10px] font-bold text-neutral-600 focus:outline-none focus:ring-1 focus:ring-orange-500 shrink-0"
 						>
 							<option value="en">ENGLISH (EN)</option>
 							<option value="hi">हिंदी (HINDI)</option>
@@ -583,7 +747,7 @@ export default function PatientPreScreening() {
 							<option value="kn">ಕನ್ನಡ (KANNADA)</option>
 							<option value="or">ଓଡ଼ିଆ (ODIA)</option>
 							<option value="ml">മലയാളം (MALAYALAM)</option>
-							<option value="as">অસમীয়া (ASSAMESE)</option>
+							<option value="as">অসমীয়া (ASSAMESE)</option>
 						</select>
 					</div>
 				</div>
@@ -609,6 +773,265 @@ export default function PatientPreScreening() {
 						>
 							{t.start}
 						</button>
+					</div>
+				) : historyDetails?.timeline && historyDetails.timeline.length > 0 ? (
+					/* Patient Dashboard View */
+					<div className="w-full flex flex-col gap-6 text-left">
+						{/* Welcome / Header */}
+						<div className="border-b border-neutral-100 pb-4">
+							<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900">
+								Welcome, {historyDetails.patient_name || "Patient"}
+							</h2>
+							<p className="text-xs text-neutral-400 mt-1">
+								View your clinical pre-screening timeline, medical records, and prescriptions.
+							</p>
+						</div>
+
+						{/* Access Requests */}
+						{accessRequests.length > 0 && (
+							<div className="flex flex-col gap-3">
+								{accessRequests.map((req) => (
+									<div key={req.id} className="bg-amber-50/20 border border-amber-200 rounded-2xl p-5 shadow-sm">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2 flex items-center gap-1.5">
+											<span className="relative flex h-2 w-2">
+												<span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 tv-pulse-dot" />
+												<span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
+											</span>
+											{t.consentHeader || "Access Request"}
+										</h3>
+										<p className="text-xs text-neutral-600 leading-relaxed mb-4">
+											<strong>{req.doctor_name || "Doctor"}</strong> {t.consentDesc || "wants to view your checkup history."}
+										</p>
+										<div className="flex gap-2 max-w-xs">
+											<button
+												type="button"
+												onClick={() => handleConsentResponse(req.id, true)}
+												className="flex-1 rounded-lg bg-neutral-950 text-white py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+											>
+												{t.accept || "Grant Access"}
+											</button>
+											<button
+												type="button"
+												onClick={() => handleConsentResponse(req.id, false)}
+												className="flex-1 rounded-lg border border-neutral-200 bg-white text-neutral-600 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors"
+											>
+												{t.decline || "Decline"}
+											</button>
+										</div>
+									</div>
+								))}
+							</div>
+						)}
+
+						{/* Grid */}
+						<div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+							{/* Left Column: Report & Medications */}
+							<div className="md:col-span-2 flex flex-col gap-6">
+								{/* Mobile Health Profile (Only visible on mobile) */}
+								<div className="md:hidden">
+									<HealthProfileCard historyDetails={historyDetails} />
+								</div>
+
+								{/* Clinical Summary */}
+								{historyDetails.report && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-xs leading-relaxed">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-['Space_Grotesk']">
+											Clinical Summary
+										</h3>
+										<p className="text-neutral-600 font-mono whitespace-pre-wrap">{historyDetails.report}</p>
+									</div>
+								)}
+
+								{/* Prescribed Medications */}
+								{flatPrescriptions.length > 0 ? (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-['Space_Grotesk']">
+											Prescribed Medications
+										</h3>
+										<div className="space-y-3">
+											{flatPrescriptions.map((presc: any, idx: number) => (
+												<div key={presc.id || idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
+													<div className="font-bold text-neutral-800">{presc.medicine_name}</div>
+													{presc.generic_name && (
+														<div className="text-[10px] text-neutral-400 mt-0.5">{presc.generic_name}</div>
+													)}
+													<div className="text-[10px] text-neutral-500 mt-1 font-mono">
+														{presc.dose} · {presc.frequency} · {presc.duration} ({presc.timing_instruction})
+													</div>
+													{presc.notes && (
+														<div className="text-[9px] text-neutral-400 mt-1.5 italic">
+															Note: {presc.notes}
+														</div>
+													)}
+												</div>
+											))}
+										</div>
+									</div>
+								) : (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-center">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-2 font-['Space_Grotesk']">
+											Prescribed Medications
+										</h3>
+										<p className="text-xs text-neutral-400">No medications prescribed yet.</p>
+									</div>
+								)}
+
+								{/* Document Upload */}
+								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+									<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+										Upload Diagnostic Reports & Scans
+									</h3>
+									<p className="text-[10px] text-neutral-400 leading-normal">
+										Share your medical records, scan images, or prescriptions with the doctor.
+									</p>
+									<div className="flex flex-col gap-3">
+										<div className="flex items-center gap-3">
+											<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
+												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+													<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
+												</svg>
+												Select File / Photo
+												<input
+													type="file"
+													accept="image/*,application/pdf"
+													onChange={handleFileSelect}
+													className="hidden"
+												/>
+											</label>
+											{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">Uploading...</span>}
+											{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">Uploaded successfully!</span>}
+										</div>
+
+										{selectedFile && (
+											<form onSubmit={handleActualUpload} className="bg-neutral-50/70 border border-neutral-200/80 rounded-xl p-3 space-y-3 max-w-md">
+												<div className="text-[10px] font-bold text-neutral-600 truncate flex items-center gap-1.5">
+													<span className="bg-neutral-200 text-neutral-700 px-1.5 py-0.5 rounded text-[8px]">Selected File</span>
+													<span className="font-mono">{selectedFile.name}</span>
+												</div>
+												<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+													<div>
+														<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+															Document Title *
+														</label>
+														<input
+															type="text"
+															required
+															value={uploadTitle}
+															onChange={(e) => setUploadTitle(e.target.value)}
+															placeholder="e.g. Chest X-Ray Left"
+															className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none"
+														/>
+													</div>
+													<div>
+														<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+															Document Type
+														</label>
+														<select
+															value={uploadType}
+															onChange={(e) => setUploadType(e.target.value)}
+															className="w-full rounded-lg border border-neutral-200 px-2 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none font-medium"
+														>
+															<option value="x-ray">X-Ray</option>
+															<option value="ct-scan">CT Scan</option>
+															<option value="prescription">Prescription</option>
+															<option value="report">Lab Report</option>
+															<option value="other">Other</option>
+														</select>
+													</div>
+												</div>
+												<div className="flex items-center gap-2 pt-1">
+													<button
+														type="submit"
+														disabled={uploading || !uploadTitle.trim()}
+														className="rounded-lg bg-orange-500 text-white px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-orange-600 disabled:bg-neutral-300"
+													>
+														{uploading ? "Uploading..." : "Confirm Upload"}
+													</button>
+													<button
+														type="button"
+														onClick={() => {
+															setSelectedFile(null);
+															setUploadTitle("");
+														}}
+														className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-neutral-50"
+													>
+														Cancel
+													</button>
+												</div>
+											</form>
+										)}
+									</div>
+								</div>
+
+								{/* Collapsible Chat History */}
+								{chatHistory.length > 0 && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+										<details className="group">
+											<summary className="text-xs font-bold uppercase tracking-wider text-neutral-400 cursor-pointer flex items-center justify-between font-['Space_Grotesk'] select-none outline-none">
+												<span>Review Pre-Screening Interview Chat</span>
+												<span className="transition-transform group-open:rotate-180">
+													<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+														<polyline points="6 9 12 15 18 9" />
+													</svg>
+												</span>
+											</summary>
+											<div className="mt-4 flex flex-col gap-3 max-h-80 overflow-y-auto pr-2">
+												{chatHistory.map((msg, idx) => (
+													<div
+														key={idx}
+														className={cn(
+															"p-3 rounded-xl max-w-[85%] text-xs leading-relaxed text-left",
+															msg.role === "user"
+																? "bg-neutral-100 self-end text-neutral-800 ml-auto"
+																: "bg-orange-50/50 self-start text-neutral-900 border-l-2 border-orange-400"
+														)}
+													>
+														<div className="text-[9px] font-mono text-neutral-400 uppercase mb-1">
+															{msg.role === "user" ? "You" : ASSISTANT_NAME}
+														</div>
+														<p>{msg.content}</p>
+													</div>
+												))}
+											</div>
+										</details>
+									</div>
+								)}
+							</div>
+
+							{/* Right Column: Profile, Voice Signals & Document list */}
+							<div className="flex flex-col gap-6">
+								{/* Desktop Health Profile */}
+								<div className="hidden md:block">
+									<HealthProfileCard historyDetails={historyDetails} />
+								</div>
+
+								{/* Vocal Signals Observations */}
+								{historyDetails.timeline && historyDetails.timeline.length > 0 && historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal && (
+									<VoiceSignalsCard signal={historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal} />
+								)}
+
+								{/* Uploaded Documents List */}
+								{historyDetails.attachments && historyDetails.attachments.length > 0 && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-['Space_Grotesk']">
+											Uploaded Documents
+										</h3>
+										<div className="flex flex-col gap-2">
+											{historyDetails.attachments.map((file: any) => (
+												<div key={file.id} className="border border-neutral-200/60 rounded-xl p-2.5 bg-neutral-50/30 flex items-center justify-between gap-2 text-[10px]">
+													<span className="font-semibold text-neutral-700 truncate" title={file.original_name}>
+														{file.original_name}
+													</span>
+													<span className="bg-neutral-200/60 rounded px-1.5 py-0.5 text-[8px] font-bold text-neutral-500 uppercase shrink-0">
+														{file.type}
+													</span>
+												</div>
+											))}
+										</div>
+									</div>
+								)}
+							</div>
+						</div>
 					</div>
 				) : (
 					/* Interview / Profile Grid */
@@ -714,15 +1137,20 @@ export default function PatientPreScreening() {
 										value={patientAnswerText}
 										onChange={(e) => setPatientAnswerText(e.target.value)}
 										placeholder="Or type your response..."
-										className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-1.5 text-xs focus:border-neutral-900 focus:outline-none"
+										className="flex-1 h-9 rounded-lg border border-neutral-200 px-3.5 text-xs focus:border-neutral-900 focus:outline-none bg-white"
 										disabled={isProcessing}
 									/>
 									<button
 										onClick={() => submitAnswer(undefined, patientAnswerText)}
 										disabled={isProcessing || !patientAnswerText.trim()}
-										className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+										className="h-9 rounded-lg bg-neutral-950 text-white px-4 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors shrink-0"
+										aria-label={t.submit}
 									>
-										{t.submit}
+										<span className="hidden sm:inline">{t.submit}</span>
+										<span className="sm:hidden">Send</span>
+										<svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+											<path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+										</svg>
 									</button>
 								</div>
 
@@ -816,21 +1244,83 @@ export default function PatientPreScreening() {
 										<p className="text-[10px] text-neutral-400 leading-normal">
 											Directly share image files (photos of scans or prescriptions) or PDFs of reports with your doctor.
 										</p>
-										<div className="flex items-center gap-3">
-											<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
-												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-													<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
-												</svg>
-												Select File / Photo
-												<input
-													type="file"
-													accept="image/*,application/pdf"
-													onChange={handleFileUpload}
-													className="hidden"
-												/>
-											</label>
-											{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">Uploading...</span>}
-											{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">Uploaded successfully!</span>}
+										<div className="flex flex-col gap-3">
+											<div className="flex items-center gap-3">
+												<label className="cursor-pointer inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50">
+													<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+														<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12" />
+													</svg>
+													Select File / Photo
+													<input
+														type="file"
+														accept="image/*,application/pdf"
+														onChange={handleFileSelect}
+														className="hidden"
+													/>
+												</label>
+												{uploading && <span className="text-[10px] text-neutral-400 font-mono tv-pulse-dot">Uploading...</span>}
+												{uploadSuccess && <span className="text-[10px] text-emerald-500 font-bold font-mono">Uploaded successfully!</span>}
+											</div>
+
+											{/* Pre-upload Title and Type Form */}
+											{selectedFile && (
+												<form onSubmit={handleActualUpload} className="bg-neutral-50/70 border border-neutral-200/80 rounded-xl p-3 space-y-3 max-w-md">
+													<div className="text-[10px] font-bold text-neutral-600 truncate flex items-center gap-1.5">
+														<span className="bg-neutral-200 text-neutral-700 px-1.5 py-0.5 rounded text-[8px]">Selected File</span>
+														<span className="font-mono">{selectedFile.name}</span>
+													</div>
+													<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+														<div>
+															<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+																Document Title *
+															</label>
+															<input
+																type="text"
+																required
+																value={uploadTitle}
+																onChange={(e) => setUploadTitle(e.target.value)}
+																placeholder="e.g. Chest X-Ray Left Side"
+																className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none"
+															/>
+														</div>
+														<div>
+															<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+																Document Type
+															</label>
+															<select
+																value={uploadType}
+																onChange={(e) => setUploadType(e.target.value)}
+																className="w-full rounded-lg border border-neutral-200 px-2 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none font-medium"
+															>
+																<option value="x-ray">X-Ray</option>
+																<option value="ct-scan">CT Scan</option>
+																<option value="prescription">Prescription</option>
+																<option value="report">Lab Report</option>
+																<option value="other">Other</option>
+															</select>
+														</div>
+													</div>
+													<div className="flex items-center gap-2 pt-1">
+														<button
+															type="submit"
+															disabled={uploading || !uploadTitle.trim()}
+															className="rounded-lg bg-orange-500 text-white px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-orange-600 disabled:bg-neutral-300"
+														>
+															{uploading ? "Uploading..." : "Confirm Upload"}
+														</button>
+														<button
+															type="button"
+															onClick={() => {
+																setSelectedFile(null);
+																setUploadTitle("");
+															}}
+															className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-3.5 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-neutral-50"
+														>
+															Cancel
+														</button>
+													</div>
+												</form>
+											)}
 										</div>
 
 										{/* List of uploaded files */}

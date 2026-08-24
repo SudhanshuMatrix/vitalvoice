@@ -23,7 +23,21 @@ const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
   facingMode: "user",
 };
 
-export async function requestCallMedia(): Promise<MediaResult> {
+export async function requestCallMedia(options?: { video?: boolean }): Promise<MediaResult> {
+  const requestVideo = options?.video !== false;
+
+  if (!requestVideo) {
+    const audioOnly = await navigator.mediaDevices.getUserMedia({
+      audio: AUDIO_CONSTRAINTS,
+      video: false,
+    });
+    return {
+      stream: audioOnly,
+      hasAudio: true,
+      hasVideo: false,
+    };
+  }
+
   // Preferred: mic + cam.
   try {
     const stream = await navigator.mediaDevices.getUserMedia({

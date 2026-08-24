@@ -23,6 +23,7 @@ export default function OnlinePatientPage() {
   const [micOn, setMicOn] = useState(true);
   const [camOn, setCamOn] = useState(true);
   const [hasCamera, setHasCamera] = useState(false);
+  const [lowInternet, setLowInternet] = useState(false);
 
   const captureRef = useRef<AudioCaptureHandle | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -32,6 +33,7 @@ export default function OnlinePatientPage() {
     role: "patient",
     localStream: stream,
     enabled: status === "live",
+    voiceOnly: lowInternet,
   });
 
   const validRoom = !!roomId && roomId.length === ROOM_CODE_LEN;
@@ -66,11 +68,11 @@ export default function OnlinePatientPage() {
         );
       }
 
-      const media = await requestCallMedia();
+      const media = await requestCallMedia({ video: !lowInternet });
       streamRef.current = media.stream;
       setStream(media.stream);
       setHasCamera(media.hasVideo);
-      setCamOn(media.hasVideo);
+      setCamOn(media.hasVideo && !lowInternet);
       setMicOn(true);
 
       captureRef.current = await startAudioCapture({
@@ -102,10 +104,53 @@ export default function OnlinePatientPage() {
 
   const toggleCam = () => {
     const s = streamRef.current;
-    if (!s || !hasCamera) return;
+    if (!s || !hasCamera || lowInternet) return;
     const next = !camOn;
     s.getVideoTracks().forEach((t) => (t.enabled = next));
     setCamOn(next);
+  };
+
+  const toggleLowInternet = async () => {
+    const next = !lowInternet;
+    setLowInternet(next);
+
+    if (next) {
+      // Enable Low Internet: stop camera track to save local upload bandwidth
+      const s = streamRef.current;
+      if (s) {
+        s.getVideoTracks().forEach((t) => t.stop());
+      }
+      setCamOn(false);
+    } else {
+      // Disable Low Internet: request video media again
+      try {
+        const media = await requestCallMedia({ video: true });
+
+        // Stop old stream
+        const oldStream = streamRef.current;
+        if (oldStream) {
+          oldStream.getTracks().forEach((t) => t.stop());
+        }
+
+        streamRef.current = media.stream;
+        setStream(media.stream);
+        setHasCamera(media.hasVideo);
+        setCamOn(media.hasVideo);
+
+        // Restart audio capture with the new stream
+        if (captureRef.current) {
+          try { captureRef.current.stop(); } catch {}
+          captureRef.current = await startAudioCapture({
+            stream: media.stream,
+            role: "patient",
+            wsUrl: `${BACKEND_WS}/ws/audio/patient/${encodeURIComponent(roomId)}`,
+          });
+        }
+      } catch (e) {
+        console.error("Failed to restore video stream", e);
+        setLowInternet(true);
+      }
+    }
   };
 
   if (!validRoom) {
@@ -137,6 +182,8 @@ export default function OnlinePatientPage() {
         onJoin={start}
         starting={status === "starting"}
         error={error}
+        lowInternet={lowInternet}
+        setLowInternet={setLowInternet}
       />
     );
   }
@@ -183,26 +230,44 @@ export default function OnlinePatientPage() {
             stream={peerStream}
             label="Clinician"
             placeholder={
-              waitingForClinician ? "Waiting for the clinician to join…" : "Connecting video…"
+              lowInternet
+                ? "Voice Call · Low Internet Mode active"
+                : waitingForClinician
+                ? "Waiting for the clinician to join…"
+                : "Connecting video…"
             }
             accent="neutral"
             className="h-full w-full aspect-video"
           />
 
           {/* Self-view PIP */}
-          <div className="pointer-events-none absolute bottom-4 right-4 w-[22%] max-w-[240px] min-w-[140px] aspect-video">
-            <VideoTile
-              stream={stream}
-              label="You"
-              muted
-              mirror
-              camOff={!camOn}
-              micOff={!micOn}
-              accent="orange"
-              compact
-              className="h-full w-full"
-            />
-          </div>
+          {!lowInternet && (
+            <div className="pointer-events-none absolute bottom-4 right-4 w-[22%] max-w-[240px] min-w-[140px] aspect-video">
+              <VideoTile
+                stream={stream}
+                label="You"
+                muted
+                mirror
+                camOff={!camOn}
+                micOff={!micOn}
+                accent="orange"
+                compact
+                className="h-full w-full"
+              />
+            </div>
+          )}
+
+          {/* Low Internet status overlay */}
+          {lowInternet && (
+            <div className="pointer-events-none absolute bottom-4 right-4 flex items-center gap-2 rounded-lg bg-red-950/80 border border-red-500/30 px-3.5 py-2">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-red-400">
+                <path d="M12 20h.01M8 16a5 5 0 018 0M5 12a9 9 0 0114 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+              </svg>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-red-300">
+                Low Internet Mode
+              </span>
+            </div>
+          )}
 
           {/* Waiting overlay */}
           {waitingForClinician && (
@@ -222,8 +287,10 @@ export default function OnlinePatientPage() {
           micOn={micOn}
           camOn={camOn}
           camAvailable={hasCamera}
+          lowInternet={lowInternet}
           onToggleMic={toggleMic}
           onToggleCam={toggleCam}
+          onToggleLowInternet={toggleLowInternet}
           onLeave={leave}
           leaveLabel="Leave call"
         />
@@ -237,11 +304,15 @@ function PreJoinScreen({
   onJoin,
   starting,
   error,
+  lowInternet,
+  setLowInternet,
 }: {
   roomId: string;
   onJoin: () => void;
   starting: boolean;
   error: string | null;
+  lowInternet: boolean;
+  setLowInternet: (v: boolean) => void;
 }) {
   return (
     <div className="min-h-screen bg-neutral-950 text-white flex flex-col items-center justify-center px-6 py-16 relative overflow-hidden">
@@ -268,9 +339,43 @@ function PreJoinScreen({
           room <span className="text-orange-400 tracking-[0.3em] ml-1">{roomId}</span>
         </p>
 
-        <p className="mt-6 text-sm text-neutral-500 leading-relaxed">
-          We’ll ask for microphone and camera access. You can mute or turn off
-          your camera anytime during the call.
+        {/* Call Mode Selector */}
+        <div className="mt-8 bg-neutral-900/60 border border-white/10 rounded-xl p-5 text-left max-w-sm mx-auto space-y-4">
+          <label className="block text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
+            Select Call Option
+          </label>
+          <div className="space-y-3">
+            <label className="flex items-start gap-3 cursor-pointer text-sm font-medium text-white hover:text-orange-400 transition-colors select-none">
+              <input
+                type="radio"
+                name="callMode"
+                checked={!lowInternet}
+                onChange={() => setLowInternet(false)}
+                className="accent-orange-500 h-4 w-4 mt-0.5 shrink-0"
+              />
+              <span className="flex flex-col">
+                <span>Video Call (Standard)</span>
+                <span className="text-[10px] text-neutral-500 font-normal">Standard quality video & audio consultation.</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-3 cursor-pointer text-sm font-medium text-white hover:text-orange-400 transition-colors select-none">
+              <input
+                type="radio"
+                name="callMode"
+                checked={lowInternet}
+                onChange={() => setLowInternet(true)}
+                className="accent-orange-500 h-4 w-4 mt-0.5 shrink-0"
+              />
+              <span className="flex flex-col">
+                <span>Voice Call (Low Internet Mode)</span>
+                <span className="text-[10px] text-neutral-500 font-normal">Disables video to save up to 95% bandwidth. Recommended for rural or slow networks.</span>
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <p className="mt-6 text-xs text-neutral-500 leading-relaxed max-w-sm mx-auto">
+          We’ll ask for microphone {!lowInternet && "and camera"} access. You can mute or change modes anytime during the call.
         </p>
 
         <button
@@ -278,7 +383,7 @@ function PreJoinScreen({
           onClick={onJoin}
           disabled={starting}
           className={cn(
-            "mt-10 rounded-[10px] bg-orange-500 px-8 py-4 text-[12px] font-bold uppercase tracking-[0.22em] text-black transition-colors",
+            "mt-8 rounded-[10px] bg-orange-500 px-8 py-4 text-[12px] font-bold uppercase tracking-[0.22em] text-black transition-colors",
             starting ? "opacity-60 cursor-not-allowed" : "hover:bg-orange-400"
           )}
         >
@@ -286,7 +391,7 @@ function PreJoinScreen({
         </button>
 
         {error && (
-          <div className="mt-8 max-w-md rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-left">
+          <div className="mt-8 max-w-sm mx-auto rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-left">
             <p className="text-[10px] font-bold tracking-[0.22em] uppercase text-red-400 mb-1">
               · Could not start
             </p>

@@ -1094,6 +1094,20 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 		attType = "other"
 	}
 
+	title := r.FormValue("title")
+	if title == "" {
+		title = header.Filename
+	} else {
+		// Keep extension of the original file
+		var ext string
+		if idx := strings.LastIndex(header.Filename, "."); idx != -1 {
+			ext = header.Filename[idx:]
+		}
+		if !strings.HasSuffix(strings.ToLower(title), strings.ToLower(ext)) {
+			title = title + ext
+		}
+	}
+
 	storageKey := uuid.New().String() + "_" + header.Filename
 
 	supabaseURL := os.Getenv("SUPABASE_URL")
@@ -1104,8 +1118,8 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if supabaseURL != "" && supabaseKey != "" {
-		// Upload to Supabase Storage via REST API
-		targetURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", strings.TrimSuffix(supabaseURL, "/"), bucketName, storageKey)
+		// Upload to Supabase Storage via REST API (URL escape parameters safely)
+		targetURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", strings.TrimSuffix(supabaseURL, "/"), url.PathEscape(bucketName), url.PathEscape(storageKey))
 		
 		var buf bytes.Buffer
 		if _, err := io.Copy(&buf, file); err != nil {
@@ -1156,11 +1170,11 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Save to DB
+	// Save to DB (saving the custom 'title' in 'original_name')
 	_, err = DB.Exec(`
 		INSERT INTO attachments (health_history_id, type, storage_key, original_name, mime_type)
 		VALUES ($1, $2, $3, $4, $5)`,
-		historyID, attType, storageKey, header.Filename, header.Header.Get("Content-Type"))
+		historyID, attType, storageKey, title, header.Header.Get("Content-Type"))
 
 	if err != nil {
 		http.Error(w, "failed to record attachment: "+err.Error(), http.StatusInternalServerError)
@@ -1203,8 +1217,8 @@ func GetAttachmentFile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if supabaseURL != "" && supabaseKey != "" {
-		// Fetch from Supabase Storage via REST API
-		targetURL := fmt.Sprintf("%s/storage/v1/object/authenticated/%s/%s", strings.TrimSuffix(supabaseURL, "/"), bucketName, storageKey)
+		// Fetch from Supabase Storage via REST API (URL escape parameters safely)
+		targetURL := fmt.Sprintf("%s/storage/v1/object/authenticated/%s/%s", strings.TrimSuffix(supabaseURL, "/"), url.PathEscape(bucketName), url.PathEscape(storageKey))
 		
 		req, err := http.NewRequest("GET", targetURL, nil)
 		if err != nil {

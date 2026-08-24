@@ -7,8 +7,10 @@ type Props = {
   micOn: boolean;
   camOn: boolean;
   camAvailable: boolean;
+  lowInternet?: boolean;
   onToggleMic: () => void;
   onToggleCam: () => void;
+  onToggleLowInternet?: () => void;
   onLeave?: () => void;
   leaveLabel?: string;
   showLeave?: boolean;
@@ -20,8 +22,10 @@ export default function MeetingControls({
   micOn,
   camOn,
   camAvailable,
+  lowInternet = false,
   onToggleMic,
   onToggleCam,
+  onToggleLowInternet,
   onLeave,
   leaveLabel = "Leave",
   showLeave = true,
@@ -48,20 +52,33 @@ export default function MeetingControls({
       </PillButton>
 
       <PillButton
-        active={camOn}
-        disabled={!camAvailable}
+        active={camOn && !lowInternet}
+        disabled={!camAvailable || lowInternet}
         onClick={onToggleCam}
         sizeClass={size}
         title={
           !camAvailable
             ? "No camera available"
+            : lowInternet
+            ? "Camera disabled in Low Internet mode"
             : camOn
             ? "Turn off camera"
             : "Turn on camera"
         }
       >
-        {camOn ? <CamIcon size={iconSize} /> : <CamOffIcon size={iconSize} />}
+        {camOn && !lowInternet ? <CamIcon size={iconSize} /> : <CamOffIcon size={iconSize} />}
       </PillButton>
+
+      {onToggleLowInternet && (
+        <PillButton
+          active={!lowInternet}
+          onClick={onToggleLowInternet}
+          sizeClass={size}
+          title={lowInternet ? "Disable Low Internet mode" : "Enable Low Internet mode"}
+        >
+          <LowInternetIcon size={iconSize} />
+        </PillButton>
+      )}
 
       {showLeave && onLeave && (
         <button
@@ -180,6 +197,19 @@ function HangupIcon({ size = 20 }) {
         stroke="currentColor"
         strokeWidth="1.6"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LowInternetIcon({ size = 20 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
+      <path
+        d="M12 20h.01M8 16a5 5 0 018 0M5 12a9 9 0 0114 0M2 8a13 13 0 0120 0"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
       />
     </svg>
   );

@@ -40,6 +40,11 @@ func InitDB() error {
 		return fmt.Errorf("failed to run migrations: %w", err)
 	}
 
+	// Auto-seed team members doctor profiles and patients on startup
+	if err := SeedTeamMembers(DB); err != nil {
+		log.Printf("Warning: Failed to seed team members: %v", err)
+	}
+
 	return nil
 }
 

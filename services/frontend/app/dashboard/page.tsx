@@ -144,9 +144,9 @@ export default function DoctorDashboard() {
 	const [editInstruction, setEditInstruction] = useState("After food");
 	const [editNotes, setEditNotes] = useState("");
 
-	// Assistant query fields
+		// Assistant query fields
 	const [assistantQuery, setAssistantQuery] = useState("");
-	const [assistantChat, setAssistantChat] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+	const [assistantChat, setAssistantChat] = useState<Array<{ role: "user" | "assistant"; content: string; attachmentId?: string | null; attachmentName?: string | null }>>([]);
 	const [isRecording, setIsRecording] = useState(false);
 	const [assistantStatus, setAssistantStatus] = useState<"idle" | "listening" | "transcribing" | "querying">("idle");
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -181,9 +181,23 @@ export default function DoctorDashboard() {
 		}
 		setToken(savedToken);
 		fetchDoctorData(savedToken);
-		fetchPatients(savedToken);
+		fetchPatients(savedToken, false);
 		setOrigin(window.location.origin);
 	}, []);
+
+	// Refresh patient list periodically, and retry doctor profile if loading failed
+	useEffect(() => {
+		if (!token) return;
+
+		const interval = setInterval(() => {
+			fetchPatients(token, true); // silent refresh
+			if (!doctorProfile) {
+				fetchDoctorData(token);
+			}
+		}, 10000); // Poll every 10 seconds for live updates and retries
+
+		return () => clearInterval(interval);
+	}, [token, doctorProfile]);
 
 	// Reset assistant greeting with chosen language
 	useEffect(() => {
@@ -204,16 +218,20 @@ export default function DoctorDashboard() {
 			return;
 		}
 
-		// Initial fetch
-		fetchHistoryDetail(selectedPatientId, token, false);
+		// Initial fetch - only call if we are NOT editing
+		if (!isEditingPatient) {
+			fetchHistoryDetail(selectedPatientId, token, false);
+		}
 
 		// Poll every 5 seconds for live voice/timeline updates
 		const interval = setInterval(() => {
-			fetchHistoryDetail(selectedPatientId, token, true);
+			if (!isEditingPatient) {
+				fetchHistoryDetail(selectedPatientId, token, true);
+			}
 		}, 5000);
 
 		return () => clearInterval(interval);
-	}, [selectedPatientId, token]);
+	}, [selectedPatientId, token, isEditingPatient]);
 
 	const fetchDoctorData = async (jwtToken: string) => {
 		setLoadingDoctor(true);
@@ -233,8 +251,8 @@ export default function DoctorDashboard() {
 		}
 	};
 
-	const fetchPatients = async (jwtToken: string) => {
-		setLoadingPatients(true);
+	const fetchPatients = async (jwtToken: string, silent = false) => {
+		if (!silent) setLoadingPatients(true);
 		try {
 			const res = await fetch(`${BACKEND_HTTP}/doctors/patients?t=${Date.now()}`, {
 				headers: { Authorization: `Bearer ${jwtToken}` },
@@ -247,7 +265,7 @@ export default function DoctorDashboard() {
 		} catch (err) {
 			console.error("Error fetching patient histories", err);
 		} finally {
-			setLoadingPatients(false);
+			if (!silent) setLoadingPatients(false);
 		}
 	};
 
@@ -267,9 +285,13 @@ export default function DoctorDashboard() {
 				const data = await res.json();
 				console.log("fetchHistoryDetail success:", data);
 				setSelectedHistory(data);
-				setEditPatientName(data.patient_name || "");
-				setEditPatientAadhaar("");
-				setIsEditingPatient(false);
+
+				if (!silent) {
+					console.log("[DEBUG] fetchHistoryDetail explicit load -> resetting isEditingPatient");
+					setEditPatientName(data.patient_name || "");
+					setEditPatientAadhaar("");
+					setIsEditingPatient(false);
+				}
 				// NOTE: do NOT reset assistantChat here — the useEffect([assistantLanguage, selectedPatientId])
 				// already handles the greeting. Resetting it here caused a stale-closure bug where the
 				// 5-second polling interval always reverted the chat to English (the language value
@@ -718,7 +740,16 @@ export default function DoctorDashboard() {
 
 			if (res.ok) {
 				const data = await res.json();
-				setAssistantChat((prev) => [...prev, { role: "assistant", content: data.answer }]);
+				const attName = selectedHistory?.attachments?.find((a: any) => a.id === data.open_attachment_id)?.original_name || null;
+				setAssistantChat((prev) => [
+					...prev,
+					{ 
+						role: "assistant", 
+						content: data.answer, 
+						attachmentId: data.open_attachment_id,
+						attachmentName: attName
+					}
+				]);
 
 				// Read output aloud if user submitted via voice query — use resolved language + female voice
 				if (isVoice && data.answer) {
@@ -905,13 +936,20 @@ export default function DoctorDashboard() {
 		}))
 	);
 
-	if (!mounted) {
+	if (!mounted || loadingDoctor || loadingPatients) {
 		return (
 			<div
 				suppressHydrationWarning={true}
-				className="min-h-screen flex items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.2em] text-xs"
+				className="min-h-screen flex flex-col items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[10px] sm:text-xs text-center px-6 py-4"
 			>
-				Loading TrueVoice Workspace...
+				<span className="flex flex-col sm:flex-row gap-2 items-center justify-center">
+					<span>Loading TrueVoice Workspace</span>
+					<span className="flex gap-1 items-center justify-center pl-1">
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
+						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
+					</span>
+				</span>
 			</div>
 		);
 	}
@@ -932,8 +970,8 @@ export default function DoctorDashboard() {
 			/>
 
 			{/* Header */}
-			<header className="relative z-40 border-b border-neutral-100 bg-white/85 backdrop-blur-sm px-6 py-4 flex items-center justify-between">
-				<div className="flex items-center gap-6 min-w-0">
+			<header className="relative z-40 border-b border-neutral-100 bg-white/85 backdrop-blur-sm px-4 md:px-6 py-3.5 md:py-4 flex items-center justify-between gap-2">
+				<div className="flex items-center gap-2 sm:gap-6 min-w-0">
 					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
 						<img
 							src="/images/logo/logo.jpeg"
@@ -943,20 +981,25 @@ export default function DoctorDashboard() {
 						<span className="text-orange-500 ml-1">TRUE</span>
 						<span className="text-neutral-900 -ml-1">VOICE</span>
 					</Link>
-					<span className="h-4 w-px bg-neutral-200 shrink-0 hidden md:block" />
 					{loadingDoctor ? (
-						<div className="h-6 w-36 rounded-full bg-neutral-100 animate-pulse hidden md:block" />
-					) : doctorProfile && (
-						<div className="text-[10px] font-bold tracking-wider uppercase text-neutral-500 bg-neutral-50 border border-neutral-200/60 rounded-full px-3 py-1 flex items-center gap-1.5 shrink-0 hidden md:flex">
-							<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-							<span className="font-['Space_Grotesk'] text-neutral-700">
-								{doctorProfile.name?.toLowerCase().startsWith("dr") ? doctorProfile.name : `Dr. ${doctorProfile.name}`}
-							</span>
-						</div>
-					)}
+						<>
+							<span className="h-4 w-px bg-neutral-200 shrink-0 block" />
+							<div className="h-6 w-24 sm:w-36 rounded-full bg-neutral-100 animate-pulse block" />
+						</>
+					) : (doctorProfile && doctorProfile.name && doctorProfile.name.trim() !== "") ? (
+						<>
+							<span className="h-4 w-px bg-neutral-200 shrink-0 block" />
+							<div className="text-[9px] sm:text-[10px] font-bold tracking-wider uppercase text-neutral-500 bg-neutral-50 border border-neutral-200/60 rounded-full px-2 sm:px-3 py-0.5 sm:py-1 flex items-center gap-1 sm:gap-1.5 shrink-0">
+								<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+								<span className="font-['Space_Grotesk'] text-neutral-700">
+									{doctorProfile.name?.toLowerCase().startsWith("dr") ? doctorProfile.name : `Dr. ${doctorProfile.name}`}
+								</span>
+							</div>
+						</>
+					) : null}
 				</div>
 
-				<div className="flex items-center gap-2 sm:gap-4 shrink-0">
+				<div className="hidden lg:flex items-center gap-4 shrink-0">
 					<button
 						onClick={handleGenerateLink}
 						className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
@@ -1015,62 +1058,80 @@ export default function DoctorDashboard() {
 			{/* Main Grid */}
 			<div className="flex-1 grid grid-cols-1 lg:grid-cols-[280px_1fr] overflow-hidden min-h-0">
 				{/* Sidebar: Patient List */}
-				<aside className={cn("border-r border-neutral-100 bg-neutral-50/40 p-5 flex flex-col gap-4 overflow-y-auto z-10", selectedPatientId ? "hidden lg:flex" : "flex")}>
+				<aside className={cn("border-r border-neutral-100 bg-neutral-50/40 p-4 md:p-5 flex flex-col gap-4 z-10", selectedPatientId ? "hidden lg:flex" : "flex")}>
 					<span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-400">
 						Patient Pre-screenings
 					</span>
 
-					{loadingPatients ? (
-						<div className="space-y-2">
-							{Array.from({ length: 4 }).map((_, i) => (
-								<div key={i} className="rounded-xl border border-neutral-200/60 bg-white p-4 animate-pulse">
-									<div className="h-3.5 w-3/5 rounded bg-neutral-200" />
-									<div className="flex items-center justify-between mt-3">
-										<div className="h-2.5 w-2/5 rounded bg-neutral-100" />
-										<div className="h-2.5 w-1/5 rounded bg-neutral-100" />
-									</div>
-								</div>
-							))}
-						</div>
-					) : patients.length === 0 ? (
-						<div className="text-xs text-neutral-400 text-center py-8">
-							No patient entries yet. Use the share button above to generate a link.
-						</div>
-					) : (
-						<div className="space-y-2">
-							{patients.map((p) => {
-								const active = selectedPatientId === p.id;
-								return (
-									<div
-										key={p.id}
-										onClick={() => setSelectedPatientId(p.id)}
-										className={cn(
-											"cursor-pointer rounded-xl border p-4 transition-all duration-200",
-											active
-												? "border-orange-500 bg-orange-50/20"
-												: "border-neutral-200/60 bg-white hover:border-neutral-300"
-										)}
-									>
-										<div className="font-semibold text-sm text-neutral-900">{p.patient_name}</div>
-										<div className="flex items-center justify-between mt-2 text-[10px]">
-											<span className="font-mono text-neutral-400 uppercase tracking-wider">
-												{p.condition_category || "General Checkup"}
-											</span>
-											<span className="text-neutral-500 font-semibold">
-												{p.access_status === "accepted" ? (
-													<span className="text-emerald-500">Authorized</span>
-												) : p.access_status === "pending" ? (
-													<span className="text-amber-500">Pending</span>
-												) : (
-													<span className="text-red-500">No Access</span>
-												)}
-											</span>
+					<div className="flex-1 overflow-y-auto min-h-0 space-y-2 pr-1 no-scrollbar">
+						{loadingPatients ? (
+							<div className="space-y-2">
+								{Array.from({ length: 4 }).map((_, i) => (
+									<div key={i} className="rounded-xl border border-neutral-200/60 bg-white p-4 animate-pulse">
+										<div className="h-3.5 w-3/5 rounded bg-neutral-200" />
+										<div className="flex items-center justify-between mt-3">
+											<div className="h-2.5 w-2/5 rounded bg-neutral-100" />
+											<div className="h-2.5 w-1/5 rounded bg-neutral-100" />
 										</div>
 									</div>
-								);
-							})}
-						</div>
-					)}
+								))}
+							</div>
+						) : patients.length === 0 ? (
+							<div className="text-xs text-neutral-400 text-center py-8">
+								No patient entries yet. Use the share button above to generate a link.
+							</div>
+						) : (
+							<div className="space-y-2">
+								{patients.map((p) => {
+									const active = selectedPatientId === p.id;
+									return (
+										<div
+											key={p.id}
+											onClick={() => setSelectedPatientId(p.id)}
+											className={cn(
+												"cursor-pointer rounded-xl border p-3 sm:p-4 transition-all duration-200",
+												active
+													? "border-orange-500 bg-orange-50/20"
+													: "border-neutral-200/60 bg-white hover:border-neutral-300"
+											)}
+										>
+											<div className="font-semibold text-sm text-neutral-900">{p.patient_name}</div>
+											<div className="flex items-center justify-between mt-2 text-[10px]">
+												<span className="font-mono text-neutral-400 uppercase tracking-wider">
+													{p.condition_category || "General Checkup"}
+												</span>
+												<span className="text-neutral-500 font-semibold">
+													{p.access_status === "accepted" ? (
+														<span className="text-emerald-500">Authorized</span>
+													) : p.access_status === "pending" ? (
+														<span className="text-amber-500">Pending</span>
+													) : (
+														<span className="text-red-500">No Access</span>
+													)}
+												</span>
+											</div>
+										</div>
+									);
+								})}
+							</div>
+						)}
+					</div>
+
+					{/* Sidebar Footer for Mobile: Stacked Action Buttons */}
+					<div className="mt-auto border-t border-neutral-200/60 pt-4 flex flex-col gap-2 lg:hidden">
+						<button
+							onClick={handleGenerateLink}
+							className="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors"
+						>
+							Generate Patient Link
+						</button>
+						<button
+							onClick={handleLogout}
+							className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-950 text-white px-3.5 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
+						>
+							Sign Out
+						</button>
+					</div>
 				</aside>
 
 				{/* Main Content Area */}
@@ -1089,10 +1150,10 @@ export default function DoctorDashboard() {
 							</p>
 						</div>
 					) : loading ? (
-						<div className="flex-1 flex items-center justify-center">
-							<div className="text-xs font-mono uppercase tracking-[0.25em] text-neutral-400 flex items-center gap-1">
-								Retrieving pre-screening records
-								<span className="flex gap-1 items-center pl-1">
+						<div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
+							<div className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.12em] sm:tracking-[0.25em] text-neutral-400 flex flex-col sm:flex-row items-center gap-2">
+								<span>Retrieving pre-screening records</span>
+								<span className="flex gap-1 items-center justify-center pl-1">
 									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
 									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
 									<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
@@ -1139,45 +1200,47 @@ export default function DoctorDashboard() {
 						<div className="flex-1 flex flex-col min-h-0">
 							{/* Patient Header Details */}
 							<div className="border-b border-neutral-100 bg-neutral-50/30 px-6 py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-								<div>
-									<button
-										onClick={() => setSelectedPatientId(null)}
-										className="lg:hidden inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-neutral-500 hover:text-neutral-900 mb-3 border border-neutral-200 bg-white px-3 py-1.5 rounded-lg whitespace-nowrap"
-									>
-										← Back to Patients
-									</button>
-
-									{isEditingPatient ? (
-										<form id="edit-patient-form" onSubmit={handleUpdatePatientProfile} className="flex flex-wrap items-end gap-3 mt-1.5">
-											<div>
-												<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
-													Edit Patient Name
-												</label>
-												<input
-													type="text"
-													required
-													value={editPatientName}
-													onChange={(e) => setEditPatientName(e.target.value)}
-													className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[180px]"
-												/>
-											</div>
-											<div>
-												<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
-													Update Aadhaar ID
-												</label>
-												<input
-													type="text"
-													value={editPatientAadhaar}
-													onChange={(e) => setEditPatientAadhaar(e.target.value.replace(/\D/g, "").slice(0, 12))}
-													placeholder="12-digit number"
-													className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[150px]"
-												/>
-											</div>
-										</form>
-									) : (
-										<div className="space-y-1 text-left">
-											<div className="flex items-center gap-2.5">
-												<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900 tracking-tight leading-none">
+								<div className="flex flex-col gap-2">
+									<div className="flex items-center gap-3">
+										<button
+											onClick={() => setSelectedPatientId(null)}
+											className="lg:hidden inline-flex items-center justify-center p-2 rounded-lg border border-neutral-200 bg-white text-neutral-500 hover:text-neutral-900 transition-colors shrink-0"
+											aria-label="Back to Patients"
+										>
+											<svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+												<path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+											</svg>
+										</button>
+										{isEditingPatient ? (
+											<form id="edit-patient-form" onSubmit={handleUpdatePatientProfile} className="flex flex-wrap items-end gap-3">
+												<div>
+													<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
+														Edit Patient Name
+													</label>
+													<input
+														type="text"
+														required
+														value={editPatientName}
+														onChange={(e) => setEditPatientName(e.target.value)}
+														className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[180px] w-full sm:w-auto"
+													/>
+												</div>
+												<div>
+													<label className="block text-[8px] font-bold text-neutral-400 uppercase tracking-wider mb-0.5">
+														Update Aadhaar ID
+													</label>
+													<input
+														type="text"
+														value={editPatientAadhaar}
+														onChange={(e) => setEditPatientAadhaar(e.target.value.replace(/\D/g, "").slice(0, 12))}
+														placeholder="12-digit number"
+														className="rounded-lg border border-neutral-200 px-2.5 py-1 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-[150px] w-full sm:w-auto"
+													/>
+												</div>
+											</form>
+										) : (
+											<div className="flex flex-wrap items-center gap-2.5">
+												<h2 className="text-xl sm:text-2xl font-bold font-['Space_Grotesk'] text-neutral-900 tracking-tight leading-none">
 													{selectedHistory.patient_name}
 												</h2>
 												<span className="inline-flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full border border-emerald-200/50 shrink-0">
@@ -1185,44 +1248,48 @@ export default function DoctorDashboard() {
 													Authorized
 												</span>
 											</div>
-											<div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-2 text-[10px] text-neutral-500 font-medium font-mono">
-												<span className="flex items-center gap-1">
-													<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-														<path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
-													</svg>
-													<span>Topic: {selectedHistory.condition_category || "General Checkup"}</span>
+										)}
+									</div>
+
+									{!isEditingPatient && (
+										<div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-1 text-[10px] text-neutral-500 font-medium font-mono">
+											<span className="flex items-center gap-1">
+												<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+													<path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+												</svg>
+												<span>Topic: {selectedHistory.condition_category || "General Checkup"}</span>
+											</span>
+											<span className="text-neutral-300 hidden sm:inline">·</span>
+											<span className="flex items-center gap-1">
+												<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+													<path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+												</svg>
+												<span>
+													Updated: {new Date(selectedHistory.last_update).toLocaleDateString()} at {new Date(selectedHistory.last_update).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
 												</span>
-												<span className="text-neutral-300 hidden sm:inline">·</span>
-												<span className="flex items-center gap-1">
-													<svg className="w-3.5 h-3.5 text-neutral-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-														<path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-													</svg>
-													<span>
-														Updated: {new Date(selectedHistory.last_update).toLocaleDateString()} at {new Date(selectedHistory.last_update).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
-													</span>
-												</span>
-											</div>
+											</span>
 										</div>
 									)}
 								</div>
 
-								<div className="flex items-center gap-2">
+								<div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
 									{isEditingPatient ? (
 										<>
 											<button
 												type="submit"
 												form="edit-patient-form"
-												className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap"
+												className="w-full sm:w-auto inline-flex justify-center items-center rounded-lg bg-neutral-950 text-white px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap"
 											>
 												Save Details
 											</button>
 											<button
 												type="button"
 												onClick={() => {
+													console.log("[DEBUG] Cancel button clicked");
 													setIsEditingPatient(false);
 													setEditPatientName(selectedHistory.patient_name || "");
 												}}
-												className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+												className="w-full sm:w-auto inline-flex justify-center items-center rounded-lg border border-neutral-200 bg-white text-neutral-600 px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
 											>
 												Cancel
 											</button>
@@ -1231,7 +1298,7 @@ export default function DoctorDashboard() {
 										<>
 											<button
 												onClick={handleCopyPatientLink}
-												className="inline-flex items-center gap-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+												className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
 											>
 												{copiedLink ? (
 													<>
@@ -1251,14 +1318,17 @@ export default function DoctorDashboard() {
 												)}
 											</button>
 											<button
-												onClick={() => setIsEditingPatient(true)}
-												className="rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
+												onClick={() => {
+													console.log("[DEBUG] Edit Profile clicked -> setting true");
+													setIsEditingPatient(true);
+												}}
+												className="w-full sm:w-auto inline-flex justify-center items-center rounded-lg border border-neutral-200 bg-white text-neutral-700 px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
 											>
 												Edit Profile
 											</button>
 											<button
 												onClick={handleDeletePatient}
-												className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-red-100 transition-colors whitespace-nowrap"
+												className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 text-red-700 px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-red-100 transition-colors whitespace-nowrap"
 											>
 												<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
 													<polyline points="3 6 5 6 21 6" />
@@ -1269,7 +1339,7 @@ export default function DoctorDashboard() {
 											<button
 												onClick={handleStartVideoConsult}
 												className={cn(
-													"inline-flex items-center gap-2 rounded-lg px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
+													"w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
 													videoCallActive
 														? "bg-red-500 text-white hover:bg-red-600"
 														: "bg-orange-500 text-white hover:bg-orange-600"
@@ -1301,12 +1371,12 @@ export default function DoctorDashboard() {
 							)}
 
 							{/* Tab Navigation */}
-							<div className="border-b border-neutral-100 px-6 flex items-center gap-6">
+							<div className="border-b border-neutral-100 px-4 md:px-6 grid grid-cols-4 gap-2 md:flex md:items-center md:gap-6 bg-white select-none">
 								{([
-									{ id: "summary", label: "Summary Review" },
-									{ id: "prescribe", label: "Prescribe Medicine" },
-									{ id: "assistant", label: `${ASSISTANT_NAME}` },
-									{ id: "timeline", label: "Timeline & Observations" },
+									{ id: "summary", label: "Summary Review", shortLabel: "Summary" },
+									{ id: "prescribe", label: "Prescribe Medicine", shortLabel: "Prescribe" },
+									{ id: "assistant", label: `${ASSISTANT_NAME}`, shortLabel: "Assistant" },
+									{ id: "timeline", label: "Timeline & Observations", shortLabel: "Timeline" },
 								] as const).map((tab) => {
 									const active = activeTab === tab.id;
 									return (
@@ -1314,11 +1384,12 @@ export default function DoctorDashboard() {
 											key={tab.id}
 											onClick={() => setActiveTab(tab.id)}
 											className={cn(
-												"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all",
+												"py-3 text-[9px] sm:text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all shrink-0 text-center flex justify-center items-center",
 												active ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
 											)}
 										>
-											{tab.label}
+											<span className="hidden sm:inline">{tab.label}</span>
+											<span className="sm:hidden">{tab.shortLabel}</span>
 										</button>
 									);
 								})}
@@ -1330,18 +1401,15 @@ export default function DoctorDashboard() {
 									<div className="space-y-6">
 										{selectedHistory.report ? (
 											<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm space-y-6">
-												<div className="flex items-center justify-between border-b border-neutral-100 pb-4">
+												<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-100 pb-4">
 													<div>
-														<h3 className="text-base font-bold font-['Space_Grotesk'] text-neutral-900">
+														<h3 className="text-base font-bold font-['Space_Grotesk'] text-neutral-900 leading-tight">
 															Clinical Pre-Consult Report Summary
 														</h3>
-														<p className="text-[10px] text-neutral-400 mt-0.5">
-															Reviewing summary for patient <strong className="text-neutral-700">{selectedHistory.patient_name}</strong>
-														</p>
 													</div>
-													<div className="flex items-center gap-2">
+													<div className="flex items-center gap-2 shrink-0">
 														<span className={cn(
-															"text-[10px] font-bold px-2.5 py-0.5 rounded-full border",
+															"text-[10px] font-bold px-2.5 py-1 rounded-full border shrink-0 whitespace-nowrap",
 															viewedPatientIds.includes(selectedPatientId || "")
 																? "bg-emerald-50 border-emerald-100 text-emerald-700"
 																: "bg-amber-50 border-amber-100 text-amber-700"
@@ -1743,9 +1811,9 @@ export default function DoctorDashboard() {
 											{/* Price lookup and generic alternatives comparator */}
 											{selectedMed && (
 												<div className="p-4 bg-orange-50/15 border border-orange-200/50 rounded-xl text-xs space-y-3">
-													<div className="flex justify-between font-semibold">
-														<span className="text-neutral-500">Selected Brand:</span>
-														<span className="text-neutral-900">{selectedMed.name} (₹{selectedMed.estimated_price.toFixed(2)})</span>
+													<div className="flex flex-col sm:flex-row sm:justify-between gap-1 sm:gap-2 font-semibold">
+														<span className="text-neutral-500 shrink-0">Selected Brand:</span>
+														<span className="text-neutral-900 break-words text-left sm:text-right">{selectedMed.name} (₹{selectedMed.estimated_price.toFixed(2)})</span>
 													</div>
 													{selectedMed.generic_equivalent ? (
 														<button
@@ -1763,18 +1831,23 @@ export default function DoctorDashboard() {
 																});
 																setMedSearchQuery(selectedMed.generic_equivalent.name);
 															}}
-															className="w-full text-left flex justify-between items-center text-xs p-2.5 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 rounded-lg border border-emerald-200/35 transition-colors cursor-pointer group"
+															className="w-full text-left flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-2 text-xs p-3 bg-emerald-50 hover:bg-emerald-100/80 text-emerald-800 rounded-lg border border-emerald-200/35 transition-colors cursor-pointer group"
 														>
-															<div className="min-w-0 flex-1 pr-2">
-																<span className="font-bold block flex items-center gap-1.5">
-																	Cheaper Generic Alternative:
-																	<span className="text-[8px] font-bold uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded group-hover:bg-emerald-700 transition-colors">
+															<div className="min-w-0 flex-1">
+																<div className="font-bold flex flex-wrap items-center gap-1.5 mb-1">
+																	<span>Cheaper Generic Alternative:</span>
+																	<span className="text-[8px] font-bold uppercase tracking-wider bg-emerald-600 text-white px-1.5 py-0.5 rounded group-hover:bg-emerald-700 transition-colors shrink-0">
 																		Use Generic
 																	</span>
+																</div>
+																<span className="text-neutral-500 block text-[11px] leading-tight break-words">
+																	{selectedMed.generic_equivalent.name} ({selectedMed.generic_name})
 																</span>
-																<span className="text-neutral-500 block truncate">{selectedMed.generic_equivalent.name} ({selectedMed.generic_name})</span>
 															</div>
-															<span className="font-mono font-bold text-sm shrink-0">₹{selectedMed.generic_equivalent.estimated_price.toFixed(2)}</span>
+															<div className="flex sm:flex-col items-baseline sm:items-end justify-between w-full sm:w-auto pt-1.5 sm:pt-0 border-t border-emerald-200/20 sm:border-0 shrink-0">
+																<span className="text-[10px] text-emerald-600 sm:hidden font-medium">Alternative Price</span>
+																<span className="font-mono font-bold text-sm">₹{selectedMed.generic_equivalent.estimated_price.toFixed(2)}</span>
+															</div>
 														</button>
 													) : (
 														<div className="text-[10px] text-neutral-400 font-medium">
@@ -1895,21 +1968,21 @@ export default function DoctorDashboard() {
 									/* Conversational grounding Siri-like TrueVoice AI Assistant */
 									<div className="flex flex-col border border-neutral-200/80 rounded-2xl h-[500px] bg-white overflow-hidden shadow-sm">
 										{/* Assistant Header */}
-										<div className="bg-neutral-50 border-b border-neutral-100 px-4 py-3 flex items-center justify-between">
+										<div className="bg-neutral-50 border-b border-neutral-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
 											<div className="flex items-center gap-2">
-												<span className="relative flex h-2 w-2">
+												<span className="relative flex h-2 w-2 shrink-0">
 													<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
 													<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
 												</span>
-												<span className="text-xs font-bold font-['Space_Grotesk'] text-neutral-700">
+												<span className="text-xs font-bold font-['Space_Grotesk'] text-neutral-700 leading-tight">
 													{ASSISTANT_NAME} (Active Context: {selectedHistory.patient_name})
 												</span>
 											</div>
-											<div className="flex items-center gap-3">
+											<div className="flex items-center gap-2 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
 												<select
 													value={assistantLanguage}
 													onChange={(e) => setAssistantLanguage(e.target.value)}
-													className="text-[10px] font-bold border border-neutral-200 rounded px-2 py-0.5 bg-white text-neutral-700 focus:outline-none"
+													className="text-[10px] font-bold border border-neutral-200 rounded px-2 py-1 bg-white text-neutral-700 focus:outline-none shrink-0"
 												>
 													<option value="en">English (EN)</option>
 													<option value="hi">Hindi (HI)</option>
@@ -1925,7 +1998,7 @@ export default function DoctorDashboard() {
 													<option value="ml">Malayalam (ML)</option>
 													<option value="as">Assamese (AS)</option>
 												</select>
-												<span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest bg-neutral-100 px-1.5 py-0.5 rounded">
+												<span className="text-[8px] font-mono text-neutral-400 uppercase tracking-widest bg-neutral-100 px-1.5 py-1 rounded shrink-0">
 													Grounded RAG Mode
 												</span>
 											</div>
@@ -1941,16 +2014,45 @@ export default function DoctorDashboard() {
 														msg.role === "user" ? "justify-end" : "justify-start"
 													)}
 												>
-													<span
-														className={cn(
-															"w-fit max-w-[75%] rounded-2xl px-3 py-1.5 leading-relaxed break-words text-[11px]",
-															msg.role === "user"
-																? "bg-orange-500 text-white font-medium"
-																: "bg-neutral-100 text-neutral-800"
+													<div className="flex flex-col gap-1 max-w-[75%]">
+														<span
+															className={cn(
+																"w-fit rounded-2xl px-3 py-1.5 leading-relaxed break-words text-[11px]",
+																msg.role === "user"
+																	? "bg-orange-500 text-white font-medium align-self-end ml-auto"
+																	: "bg-neutral-100 text-neutral-800"
+															)}
+														>
+															{msg.content}
+														</span>
+														{msg.role === "assistant" && msg.attachmentId && (
+															<div className="mt-1.5 p-2 bg-white border border-neutral-200/60 rounded-xl shadow-sm flex flex-col gap-2 w-full max-w-[280px]">
+																<div className="text-[10px] font-bold text-neutral-600 truncate flex items-center gap-1">
+																	<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-500 shrink-0">
+																		<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z" />
+																		<path d="M14 2v4a2 2 0 0 0 2 2h4" />
+																	</svg>
+																	{msg.attachmentName || "Attached Image"}
+																</div>
+																<img
+																	src={`${BACKEND_HTTP}/api/attachments/${msg.attachmentId}`}
+																	alt={msg.attachmentName || "Attachment"}
+																	className="rounded-lg max-h-[160px] object-cover border border-neutral-100 cursor-pointer hover:opacity-90 transition-opacity"
+																	onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
+																	onError={(e) => {
+																		(e.target as HTMLElement).style.display = 'none';
+																	}}
+																/>
+																<button
+																	type="button"
+																	onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
+																	className="text-[9px] font-bold text-orange-600 hover:text-orange-700 uppercase tracking-wider text-left"
+																>
+																	View Full Document
+																</button>
+															</div>
 														)}
-													>
-														{msg.content}
-													</span>
+													</div>
 												</div>
 											))}
 										</div>

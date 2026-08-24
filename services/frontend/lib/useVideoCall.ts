@@ -60,6 +60,7 @@ type Opts = {
   role: Role;
   localStream: MediaStream | null;
   enabled: boolean;
+  voiceOnly?: boolean;
 };
 
 /**
@@ -70,7 +71,7 @@ type Opts = {
  * The caller owns localStream (audio+video tracks). We add/replace tracks
  * on the peer connection when the stream arrives or tracks change.
  */
-export function useVideoCall({ roomId, role, localStream, enabled }: Opts): VideoCallState {
+export function useVideoCall({ roomId, role, localStream, enabled, voiceOnly = false }: Opts): VideoCallState {
   const [state, setState] = useState<VideoCallState>(INITIAL);
 
   const pcRef = useRef<RTCPeerConnection | null>(null);
@@ -110,6 +111,7 @@ export function useVideoCall({ roomId, role, localStream, enabled }: Opts): Vide
       if (!ls) return;
       const senders = pc.getSenders();
       for (const track of ls.getTracks()) {
+        if (voiceOnly && track.kind === "video") continue; // SKIP video track in voiceOnly mode!
         const existing = senders.find((s) => s.track?.kind === track.kind);
         if (existing) {
           existing.replaceTrack(track).catch(() => {});
@@ -170,8 +172,10 @@ export function useVideoCall({ roomId, role, localStream, enabled }: Opts): Vide
         } else if (!stream.getTracks().find((t) => t.id === e.track.id)) {
           stream.addTrack(e.track);
         }
-        // Nudge consumers by re-setting the ref.
-        setState((s) => ({ ...s, remoteStream: stream }));
+        // Nudge consumers by creating a new MediaStream instance so the reference changes
+        const newStream = new MediaStream(stream.getTracks());
+        remoteStreamRef.current = newStream;
+        setState((s) => ({ ...s, remoteStream: newStream }));
       };
 
       pc.onicecandidate = (e) => {
@@ -207,6 +211,14 @@ export function useVideoCall({ roomId, role, localStream, enabled }: Opts): Vide
           }
         }
       };
+
+      if (voiceOnly) {
+        try {
+          pc.addTransceiver("video", { direction: "inactive" });
+        } catch (e) {
+          console.warn(tag, "failed to add inactive video transceiver", e);
+        }
+      }
 
       addLocalTracks(pc);
       return pc;
@@ -361,7 +373,7 @@ export function useVideoCall({ roomId, role, localStream, enabled }: Opts): Vide
       setState(INITIAL);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, roomId, role]);
+  }, [enabled, roomId, role, voiceOnly]);
 
   // Sync local tracks into the peer connection whenever the stream changes
   // (e.g., first mount, camera toggle replaces track).

@@ -2,15 +2,18 @@
 
 import React, { useState, useEffect } from "react";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
+import { usePathname } from "next/navigation";
 
 export default function PwaInstallPrompt() {
   const { isInstallable, isIos, isStandalone, install } = usePwaInstall();
   const [showPrompt, setShowPrompt] = useState(false);
   const [showIosInstructions, setShowIosInstructions] = useState(false);
   const [isDismissed, setIsDismissed] = useState(true);
+  const pathname = usePathname();
 
   useEffect(() => {
     if (typeof window === "undefined" || isStandalone) return;
+    if (pathname !== "/") return;
 
     const dismissed = localStorage.getItem("pwa_install_dismissed") === "true";
     setIsDismissed(dismissed);
@@ -23,7 +26,7 @@ export default function PwaInstallPrompt() {
       }, 3000);
       return () => clearTimeout(timer);
     }
-  }, [isInstallable, isIos, isStandalone]);
+  }, [isInstallable, isIos, isStandalone, pathname]);
 
   // Listen to global custom event to trigger showing the prompt/instructions on demand
   useEffect(() => {

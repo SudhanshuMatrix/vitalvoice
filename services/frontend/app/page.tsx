@@ -126,7 +126,7 @@ function DemoCard() {
             <div className="text-[9px] font-bold uppercase tracking-[0.22em] text-neutral-400 mb-2">
               Patient · transcript
             </div>
-            <p className="font-['Space_Grotesk'] text-lg md:text-xl leading-tight text-neutral-900">
+            <div className="font-['Space_Grotesk'] text-lg md:text-xl leading-tight text-neutral-900">
               &ldquo;
               <TypingAnimation
                 duration={55}
@@ -137,7 +137,7 @@ function DemoCard() {
                 Honestly, I&rsquo;m fine. Sleeping well, mood is okay.
               </TypingAnimation>
               &rdquo;
-            </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono text-neutral-400">
             <span className="whitespace-nowrap">matched minimization:</span>
@@ -207,7 +207,7 @@ function DemoCard() {
                       style={
                         {
                           "--tv-to": `${Math.round(b.value * 100)}%`,
-                          "--tv-delay": b.delay,
+                          animationDelay: b.delay,
                         } as React.CSSProperties
                       }
                     />
@@ -222,12 +222,11 @@ function DemoCard() {
       {/* concordance flag */}
       <div
         className="tv-flag-in mt-6 flex flex-col sm:flex-row items-start gap-3 sm:gap-4 rounded-xl border-l-2 border-red-500 bg-gradient-to-r from-red-50 via-red-50/60 to-transparent p-3.5 md:p-4"
-        style={{ "--tv-delay": "2.4s" } as React.CSSProperties}
       >
         <div className="flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5 border-b border-red-100/50 pb-2">
             <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold tracking-[0.22em] text-red-600 uppercase md:p-[9px]">
+            <span className="text-[9px] font-bold tracking-[0.22em] text-red-600 uppercase md:p-2">
   Concordance gap
 </span>
               <span className="text-[9px] font-mono text-neutral-400">flag · 102.4s</span>
@@ -236,7 +235,7 @@ function DemoCard() {
               · Groq Llama-3.3 · 284 ms
             </span>
           </div>
-    <p className="text-xs md:text-sm text-neutral-800 leading-relaxed md:p-[9px] bg-transparent md:bg-transparent">
+    <div className="text-xs md:text-sm text-neutral-800 leading-relaxed md:p-2 bg-transparent" translate="no" suppressHydrationWarning>
   Patient self-reports positively but voice biomarkers indicate{" "}
   <span className="font-semibold text-red-700">sustained low mood</span>{" "}
   and{" "}
@@ -244,7 +243,7 @@ function DemoCard() {
     elevated sleep disturbance
   </span>{" "}
   in the preceding minute. Worth exploring.
-</p>
+</div>
         </div>
       </div>
     </div>

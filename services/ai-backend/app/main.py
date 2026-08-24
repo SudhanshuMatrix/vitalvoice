@@ -297,7 +297,7 @@ async def generate_assistant_response(req: GenerateAssistantReq):
 		"5. Keep the reply concise, warm, and conversational — as if speaking to a doctor naturally.\n"
 		"6. Return your response as a JSON object with two keys:\n"
 		"   - 'answer': string (the response text in the detected language)\n"
-		"   - 'open_attachment_id': string or null (if the user asks to 'show', 'display', 'open', or 'see' a specific document/image like an X-ray, prescription, or medicine photo, find the matching attachment in the context records and put its ID here. Otherwise, return null).\n\n"
+		"   - 'open_attachment_id': string or null (if the user asks to 'show', 'display', 'open', 'view', or 'see' a specific document/image like an X-ray, CT scan, prescription, or medicine photo, find the matching attachment by matching the requested type or title/original_name from the context records and put its ID here. Otherwise, return null).\n\n"
 		f"Context Records:\n{json.dumps(req.context_records)}"
 	)
 	
@@ -322,11 +322,33 @@ async def generate_assistant_response(req: GenerateAssistantReq):
 		
 		# Check if the user is asking to open/show an attachment
 		open_id = None
-		if any(w in query_lower for w in ["show", "display", "open", "see", "view", "attachment", "record", "x-ray", "prescription", "report"]):
+		is_requesting_attachment = any(w in query_lower for w in ["show", "display", "open", "see", "view", "attachment", "record", "x-ray", "xray", "ct", "scan", "prescription", "report"])
+		if is_requesting_attachment:
+			# Try to find a specific match based on query keywords
 			for r in req.context_records:
 				if r.get("source") == "attachment":
-					open_id = r.get("id")
-					break
+					att_type = str(r.get("type", "")).lower()
+					att_name = str(r.get("original_name", "")).lower()
+					
+					# Match X-ray
+					if any(w in query_lower for w in ["x-ray", "xray"]) and ("x-ray" in att_type or "xray" in att_type or "x-ray" in att_name or "xray" in att_name):
+						open_id = r.get("id")
+						break
+					# Match CT scan
+					elif any(w in query_lower for w in ["ct", "scan"]) and ("ct" in att_type or "scan" in att_type or "ct" in att_name or "scan" in att_name):
+						open_id = r.get("id")
+						break
+					# Match Prescription
+					elif "prescription" in query_lower and ("prescription" in att_type or "prescription" in att_name):
+						open_id = r.get("id")
+						break
+			
+			# Fallback to the first attachment if no specific keyword match is found
+			if not open_id:
+				for r in req.context_records:
+					if r.get("source") == "attachment":
+						open_id = r.get("id")
+						break
 
 		# Generate a helpful summary based on context records
 		symptoms = []
