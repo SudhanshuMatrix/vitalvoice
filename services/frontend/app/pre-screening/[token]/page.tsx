@@ -210,6 +210,7 @@ export default function PatientPreScreening() {
 	const token = params.token as string;
 
 	const [doctorID, setDoctorID] = useState<string | null>(null);
+	const [doctorName, setDoctorName] = useState<string | null>(null);
 	const [language, setLanguage] = useState<"en" | "hi" | "pa">("en");
 	const [error, setError] = useState<string | null>(null);
 	const [resolvingToken, setResolvingToken] = useState(true);
@@ -353,6 +354,7 @@ export default function PatientPreScreening() {
 				})
 				.then(async (data) => {
 					setDoctorID(data.doctor_id);
+					setDoctorName(data.doctor_name);
 					if (data.existing) {
 						setHistoryId(data.history_id);
 						setPatientToken(token);
@@ -764,6 +766,11 @@ export default function PatientPreScreening() {
 						<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900 mb-2">
 							{t.welcome}
 						</h2>
+						{doctorName && (
+							<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-100 text-[10px] sm:text-xs font-bold text-orange-600 uppercase tracking-wider mb-4">
+								DR. {doctorName}
+							</div>
+						)}
 						<p className="text-xs text-neutral-500 leading-relaxed mb-6 max-w-md mx-auto">
 							{t.instructions}
 						</p>
@@ -778,13 +785,21 @@ export default function PatientPreScreening() {
 					/* Patient Dashboard View */
 					<div className="w-full flex flex-col gap-6 text-left">
 						{/* Welcome / Header */}
-						<div className="border-b border-neutral-100 pb-4">
-							<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900">
-								Welcome, {historyDetails.patient_name || "Patient"}
-							</h2>
-							<p className="text-xs text-neutral-400 mt-1">
-								View your clinical pre-screening timeline, medical records, and prescriptions.
-							</p>
+						<div className="border-b border-neutral-100 pb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+							<div>
+								<h2 className="text-2xl font-bold font-['Space_Grotesk'] text-neutral-900">
+									Welcome, {historyDetails.patient_name || "Patient"}
+								</h2>
+								<p className="text-xs text-neutral-400 mt-1">
+									View your clinical pre-screening timeline, medical records, and prescriptions.
+								</p>
+							</div>
+							{doctorName && (
+								<div className="shrink-0 flex items-center gap-1.5 text-neutral-500 text-[10px] sm:text-xs font-mono uppercase tracking-wider bg-neutral-50 px-2.5 py-1 rounded-lg border border-neutral-100">
+									<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+									<span>Clinician: DR. {doctorName}</span>
+								</div>
+							)}
 						</div>
 
 						{/* Access Requests */}

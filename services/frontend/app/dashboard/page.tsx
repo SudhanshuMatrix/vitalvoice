@@ -220,6 +220,7 @@ export default function DoctorDashboard() {
 
 		// Initial fetch - only call if we are NOT editing
 		if (!isEditingPatient) {
+			setSelectedHistory(null);
 			fetchHistoryDetail(selectedPatientId, token, false);
 		}
 

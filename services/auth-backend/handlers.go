@@ -264,12 +264,22 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var doctorID sql.NullString
-	err := DB.QueryRow("SELECT doctor_id FROM pre_screening_links WHERE token = $1", token).Scan(&doctorID)
+	var doctorName sql.NullString
+	err := DB.QueryRow(`
+		SELECT l.doctor_id, p.name 
+		FROM pre_screening_links l 
+		LEFT JOIN doctor_profiles p ON p.user_id = l.doctor_id 
+		WHERE l.token = $1`, token).Scan(&doctorID, &doctorName)
 	if err != nil {
 		// If not found in pre_screening_links, check histories table for patient_token!
 		var historyID string
 		var hDocID sql.NullString
-		err2 := DB.QueryRow("SELECT id, doctor_id FROM histories WHERE patient_token = $1", token).Scan(&historyID, &hDocID)
+		var hDocName sql.NullString
+		err2 := DB.QueryRow(`
+			SELECT h.id, h.doctor_id, p.name 
+			FROM histories h 
+			LEFT JOIN doctor_profiles p ON p.user_id = h.doctor_id 
+			WHERE h.patient_token = $1`, token).Scan(&historyID, &hDocID, &hDocName)
 		if err2 != nil {
 			// Link does not exist
 			http.Error(w, "invalid or expired link", http.StatusNotFound)
@@ -280,12 +290,17 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 		if hDocID.Valid {
 			docIDStr = hDocID.String
 		}
+		var docNameStr interface{} = nil
+		if hDocName.Valid {
+			docNameStr = hDocName.String
+		}
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"doctor_id":  docIDStr,
-			"history_id": historyID,
-			"existing":   true,
+			"doctor_id":   docIDStr,
+			"doctor_name": docNameStr,
+			"history_id":  historyID,
+			"existing":    true,
 		})
 		return
 	}
@@ -294,9 +309,16 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 	if doctorID.Valid {
 		docIDStr = doctorID.String
 	}
+	var docNameStr interface{} = nil
+	if doctorName.Valid {
+		docNameStr = doctorName.String
+	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{"doctor_id": docIDStr})
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"doctor_id":   docIDStr,
+		"doctor_name": docNameStr,
+	})
 }
 
 type CreateHistoryRequest struct {
