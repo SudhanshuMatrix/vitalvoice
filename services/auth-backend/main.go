@@ -467,7 +467,7 @@ func (rw *responseWriterWrapper) WriteHeader(code int) {
 
 // loadDotEnv loads environment variables from a .env file if it exists
 func loadDotEnv() {
-	paths := []string{".env", "../.env"}
+	paths := []string{".env", "../.env", "../../.env"}
 	for _, path := range paths {
 		file, err := os.Open(path)
 		if err != nil {

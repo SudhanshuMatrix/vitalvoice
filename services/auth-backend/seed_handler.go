@@ -278,11 +278,20 @@ func SeedTeamMembers(db *sql.DB) error {
 		patientToken := "token-" + uuid.New().String()[:8]
 		var historyID string
 		err = db.QueryRow(`
-			INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token, report)
-			VALUES ($1, $2, $3, $4, $5) RETURNING id`,
-			userID, doc.ConditionCategory, doc.PatientName, patientToken, doc.Report).Scan(&historyID)
+			INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token)
+			VALUES ($1, $2, $3, $4) RETURNING id`,
+			userID, doc.ConditionCategory, doc.PatientName, patientToken).Scan(&historyID)
 		if err != nil {
 			return fmt.Errorf("failed to insert patient history: %w", err)
+		}
+
+		// Insert clinical report summary
+		_, err = db.Exec(`
+			INSERT INTO reports (health_history_id, report)
+			VALUES ($1, $2)`,
+			historyID, doc.Report)
+		if err != nil {
+			return fmt.Errorf("failed to insert patient report: %w", err)
 		}
 
 		// Insert timeline event

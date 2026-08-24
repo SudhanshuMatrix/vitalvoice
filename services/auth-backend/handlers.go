@@ -295,12 +295,17 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 			docNameStr = hDocName.String
 		}
 
+		// Also fetch the patient_token from the history
+		var patientToken string
+		_ = DB.QueryRow("SELECT patient_token FROM histories WHERE id = $1", historyID).Scan(&patientToken)
+
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"doctor_id":   docIDStr,
-			"doctor_name": docNameStr,
-			"history_id":  historyID,
-			"existing":    true,
+			"doctor_id":      docIDStr,
+			"doctor_name":    docNameStr,
+			"history_id":     historyID,
+			"existing":       true,
+			"patient_token":  patientToken,
 		})
 		return
 	}

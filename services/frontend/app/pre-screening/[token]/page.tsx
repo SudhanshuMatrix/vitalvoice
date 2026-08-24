@@ -357,8 +357,9 @@ export default function PatientPreScreening() {
 					setDoctorName(data.doctor_name);
 					if (data.existing) {
 						setHistoryId(data.history_id);
-						setPatientToken(token);
-						await fetchPatientHistoryDetails(data.history_id, token);
+						// Use the patient_token from the history, not the pre-screening token
+						setPatientToken(data.patient_token);
+						await fetchPatientHistoryDetails(data.history_id, data.patient_token);
 						setStarted(true);
 					}
 				})
