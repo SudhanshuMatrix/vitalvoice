@@ -112,7 +112,7 @@ func runMigrations() error {
 			transcript TEXT NOT NULL,
 			symptom VARCHAR(255),
 			severity INT,
-			temperature NUMERIC(4, 2),
+			temperature NUMERIC(5, 2),
 			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 		);`,
 
@@ -307,7 +307,7 @@ func CleanDBData() error {
 		"prescriptions",
 		"conversation_messages",
 		"timeline_events",
-		"health_histories",
+		"histories",
 		"doctor_profiles",
 		"users",
 	}

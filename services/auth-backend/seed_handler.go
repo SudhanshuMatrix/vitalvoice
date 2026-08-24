@@ -91,7 +91,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			Transcript:   "मुझे तीन दिन से बहुत तेज बुखार है, बदन टूट रहा है और गले में बहुत दर्द है। पानी पीने में भी तकलीफ हो रही है।",
 			Symptom:      "Fever",
 			Severity:     6,
-			Temperature:  101.8,
+			Temperature:  99.9,
 			Arousal:      0.58,
 			Valence:      0.32,
 			Dominance:    0.44,
@@ -182,7 +182,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			Transcript:   "नाक बंद है, गले में खराश है और कल रात से हल्का बुखार भी महसूस हो रहा है। बहुत खांसी आ रही है।",
 			Symptom:      "Influenza Symptoms",
 			Severity:     5,
-			Temperature:  100.2,
+			Temperature:  99.9,
 			Arousal:      0.50,
 			Valence:      0.40,
 			Dominance:    0.50,
@@ -278,8 +278,8 @@ func SeedTeamMembers(db *sql.DB) error {
 		patientToken := "token-" + uuid.New().String()[:8]
 		var historyID string
 		err = db.QueryRow(`
-			INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token)
-			VALUES ($1, $2, $3, $4) RETURNING id`,
+			INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token, aadhaar_hash)
+			VALUES ($1, $2, $3, $4, NULL) RETURNING id`,
 			userID, doc.ConditionCategory, doc.PatientName, patientToken).Scan(&historyID)
 		if err != nil {
 			return fmt.Errorf("failed to insert patient history: %w", err)
@@ -287,7 +287,7 @@ func SeedTeamMembers(db *sql.DB) error {
 
 		// Insert clinical report summary
 		_, err = db.Exec(`
-			INSERT INTO reports (health_history_id, report)
+			INSERT INTO reports (health_history_id, content)
 			VALUES ($1, $2)`,
 			historyID, doc.Report)
 		if err != nil {

@@ -186,12 +186,12 @@ func DoctorLogin(w http.ResponseWriter, r *http.Request) {
 	var userID, hash string
 	err := DB.QueryRow("SELECT id, password_hash FROM users WHERE email = $1", req.Email).Scan(&userID, &hash)
 	if err != nil {
-		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		http.Error(w, "Invalid email or password", http.StatusUnauthorized)
 		return
 	}
 
 	if !CheckPasswordHash(req.Password, hash) {
-		http.Error(w, "invalid email or password", http.StatusUnauthorized)
+		http.Error(w, "Invalid email or password", http.StatusUnauthorized)
 		return
 	}
 
@@ -213,11 +213,11 @@ func GetDoctorProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var profile struct {
-		Name      string   `json:"name"`
-		Specialty string   `json:"specialty"`
+		Name       string   `json:"name"`
+		Specialty  string   `json:"specialty"`
 		Conditions []string `json:"conditions"`
-		Bio       string   `json:"bio"`
-		AISummary string   `json:"ai_summary"`
+		Bio        string   `json:"bio"`
+		AISummary  string   `json:"ai_summary"`
 	}
 
 	var conditions pq.StringArray
@@ -301,11 +301,11 @@ func ResolveLink(w http.ResponseWriter, r *http.Request) {
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]interface{}{
-			"doctor_id":      docIDStr,
-			"doctor_name":    docNameStr,
-			"history_id":     historyID,
-			"existing":       true,
-			"patient_token":  patientToken,
+			"doctor_id":     docIDStr,
+			"doctor_name":   docNameStr,
+			"history_id":    historyID,
+			"existing":      true,
+			"patient_token": patientToken,
 		})
 		return
 	}
@@ -587,14 +587,30 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 					}
 					var gn, st, fm, ds, fq, du, ti, nt sql.NullString
 					_ = itemRows.Scan(&item.MedicineName, &gn, &st, &fm, &ds, &fq, &du, &ti, &nt)
-					if gn.Valid { item.GenericName = &gn.String }
-					if st.Valid { item.Strength = &st.String }
-					if fm.Valid { item.Form = &fm.String }
-					if ds.Valid { item.Dose = &ds.String }
-					if fq.Valid { item.Frequency = &fq.String }
-					if du.Valid { item.Duration = &du.String }
-					if ti.Valid { item.TimingInstruction = &ti.String }
-					if nt.Valid { item.Notes = &nt.String }
+					if gn.Valid {
+						item.GenericName = &gn.String
+					}
+					if st.Valid {
+						item.Strength = &st.String
+					}
+					if fm.Valid {
+						item.Form = &fm.String
+					}
+					if ds.Valid {
+						item.Dose = &ds.String
+					}
+					if fq.Valid {
+						item.Frequency = &fq.String
+					}
+					if du.Valid {
+						item.Duration = &du.String
+					}
+					if ti.Valid {
+						item.TimingInstruction = &ti.String
+					}
+					if nt.Valid {
+						item.Notes = &nt.String
+					}
 					p.Items = append(p.Items, item)
 				}
 			}(p.ID)
@@ -864,8 +880,8 @@ type PrescriptionItemReq struct {
 }
 
 type CreatePrescriptionReq struct {
-	HistoryID string                 `json:"health_history_id"`
-	Items     []PrescriptionItemReq  `json:"items"`
+	HistoryID string                `json:"health_history_id"`
+	Items     []PrescriptionItemReq `json:"items"`
 }
 
 func CreatePrescription(w http.ResponseWriter, r *http.Request) {
@@ -1147,7 +1163,7 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	if supabaseURL != "" && supabaseKey != "" {
 		// Upload to Supabase Storage via REST API (URL escape parameters safely)
 		targetURL := fmt.Sprintf("%s/storage/v1/object/%s/%s", strings.TrimSuffix(supabaseURL, "/"), url.PathEscape(bucketName), url.PathEscape(storageKey))
-		
+
 		var buf bytes.Buffer
 		if _, err := io.Copy(&buf, file); err != nil {
 			http.Error(w, "failed to read file: "+err.Error(), http.StatusInternalServerError)
@@ -1246,7 +1262,7 @@ func GetAttachmentFile(w http.ResponseWriter, r *http.Request) {
 	if supabaseURL != "" && supabaseKey != "" {
 		// Fetch from Supabase Storage via REST API (URL escape parameters safely)
 		targetURL := fmt.Sprintf("%s/storage/v1/object/authenticated/%s/%s", strings.TrimSuffix(supabaseURL, "/"), url.PathEscape(bucketName), url.PathEscape(storageKey))
-		
+
 		req, err := http.NewRequest("GET", targetURL, nil)
 		if err != nil {
 			http.Error(w, "failed to create retrieval request: "+err.Error(), http.StatusInternalServerError)
@@ -1658,4 +1674,3 @@ func UpdatePrescription(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
 }
-
