@@ -246,15 +246,15 @@ func recoveryHandler(next http.Handler) http.Handler {
 				if env == "dev" {
 					w.WriteHeader(http.StatusInternalServerError)
 					json.NewEncoder(w).Encode(map[string]interface{}{
-						"error":      "panic",
-						"detail":     fmt.Sprintf("%v", err),
-						"traceback":  stackTrace,
+						"error":     "panic",
+						"detail":    fmt.Sprintf("%v", err),
+						"traceback": stackTrace,
 					})
 				} else {
 					w.WriteHeader(http.StatusInternalServerError)
 					json.NewEncoder(w).Encode(map[string]string{
-						"error":   "Internal Server Error",
-						"detail":  "An unexpected error occurred. Please try again.",
+						"error":  "Internal Server Error",
+						"detail": "An unexpected error occurred. Please try again.",
 					})
 				}
 			}
@@ -284,17 +284,17 @@ func tryParseAuth(r *http.Request) *http.Request {
 
 // Handle timeline event creation (posted from Python AI service)
 type CreateEventReq struct {
-	Transcript   string   `json:"transcript"`
-	Symptom      string   `json:"symptom"`
-	Severity     int      `json:"severity"`
-	Temperature  *float64 `json:"temperature"`
-	Arousal      float64  `json:"arousal"`
-	Valence      float64  `json:"valence"`
-	Dominance    float64  `json:"dominance"`
-	Energy       float64  `json:"energy"`
-	SpeakingRate float64  `json:"speaking_rate"`
-	Pitch        float64  `json:"pitch"`
-	PauseRatio   float64  `json:"pause_ratio"`
+	Transcript   string    `json:"transcript"`
+	Symptom      string    `json:"symptom"`
+	Severity     int       `json:"severity"`
+	Temperature  *float64  `json:"temperature"`
+	Arousal      float64   `json:"arousal"`
+	Valence      float64   `json:"valence"`
+	Dominance    float64   `json:"dominance"`
+	Energy       float64   `json:"energy"`
+	SpeakingRate float64   `json:"speaking_rate"`
+	Pitch        float64   `json:"pitch"`
+	PauseRatio   float64   `json:"pause_ratio"`
 	Vector       []float64 `json:"vector"`
 }
 
@@ -554,4 +554,7 @@ func loadDotEnv() {
 		}
 		break // Stop once we successfully load one of the files
 	}
+}
+func splitPath(p string) []string {
+	return strings.Split(p, "/")
 }
