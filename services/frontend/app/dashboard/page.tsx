@@ -1009,6 +1009,41 @@ export default function DoctorDashboard() {
 				cr={0.8}
 			/>
 
+			{/* ── Error Toast ── */}
+			{toastError && (
+				<div className="fixed bottom-5 right-5 z-[9999] max-w-sm w-full animate-in slide-in-from-bottom-4 fade-in duration-200">
+					<div className="bg-neutral-950 text-white rounded-2xl shadow-xl border border-neutral-800 overflow-hidden">
+						<div className="flex items-start gap-3 p-4">
+							<span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-500/20 text-red-400">
+								<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+									<line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+								</svg>
+							</span>
+							<div className="flex-1 min-w-0">
+								<p className="text-[11px] font-bold text-white leading-tight">{toastError.title}</p>
+								{toastError.detail && (
+									<p className="mt-1 text-[10px] text-neutral-400 leading-relaxed break-words font-mono">
+										{toastError.detail}
+									</p>
+								)}
+							</div>
+							<button
+								onClick={() => setToastError(null)}
+								className="shrink-0 ml-1 text-neutral-500 hover:text-white transition-colors"
+								aria-label="Dismiss"
+							>
+								<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+									<line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+								</svg>
+							</button>
+						</div>
+						<div className="h-[2px] bg-neutral-800">
+							<div className="h-full bg-red-500 animate-[shrink_6s_linear_forwards]" />
+						</div>
+					</div>
+				</div>
+			)}
+
 			{/* Header */}
 			<header className="relative z-40 border-b border-neutral-100 bg-white/85 backdrop-blur-sm px-4 md:px-6 py-3.5 md:py-4 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-2 sm:gap-6 min-w-0">

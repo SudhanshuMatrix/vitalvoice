@@ -257,3 +257,9 @@
   -ms-overflow-style: none;  /* IE and Edge */
   scrollbar-width: none;  /* Firefox */
 }
+
+/* Toast progress bar */
+@keyframes shrink {
+  from { width: 100%; }
+  to   { width: 0%; }
+}
