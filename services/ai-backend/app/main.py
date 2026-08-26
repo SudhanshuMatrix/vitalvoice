@@ -78,6 +78,28 @@ def _log_startup() -> None:
 
 app.include_router(gemini_live_router)
 
+# Global exception handler: full traceback in dev, safe message in production
+import traceback
+from fastapi.responses import JSONResponse
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+	tb = traceback.format_exc()
+	logger.error("Unhandled exception on %s %s:\n%s", request.method, request.url.path, tb)
+	if settings.env == "dev":
+		return JSONResponse(
+			status_code=500,
+			content={
+				"error": type(exc).__name__,
+				"detail": str(exc),
+				"traceback": tb,
+			},
+		)
+	return JSONResponse(
+		status_code=500,
+		content={"error": "Internal Server Error", "detail": "An unexpected error occurred. Please try again."},
+	)
+
 @app.get("/health")
 def health() -> dict:
 	return {"ok": True}

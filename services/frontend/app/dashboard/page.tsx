@@ -67,6 +67,15 @@ export default function DoctorDashboard() {
 	const [loading, setLoading] = useState(false);
 	const [origin, setOrigin] = useState("");
 	const [assistantLanguage, setAssistantLanguage] = useState("en");
+	// Toast notifications
+	const [toastError, setToastError] = useState<{ title: string; detail?: string } | null>(null);
+	const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+	const showToast = (title: string, detail?: string) => {
+		setToastError({ title, detail });
+		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+		toastTimerRef.current = setTimeout(() => setToastError(null), 6000);
+	};
 
 	// Tabs/panels
 	const [activeTab, setActiveTab] = useState<"timeline" | "summary" | "prescribe" | "assistant" | "video">("summary");
@@ -164,9 +173,11 @@ export default function DoctorDashboard() {
 	const [localStream, setLocalStream] = useState<MediaStream | null>(null);
 	const [micOn, setMicOn] = useState(true);
 	const [camOn, setCamOn] = useState(true);
+	const [videoCallRoomId, setVideoCallRoomId] = useState<string | null>(null);
+	const [shareLink, setShareLink] = useState<string | null>(null);
 
 	const videoState = useVideoCall({
-		roomId: selectedPatientId,
+		roomId: videoCallRoomId,
 		role: "clinician" as Role,
 		localStream,
 		enabled: videoCallActive,
@@ -853,18 +864,28 @@ export default function DoctorDashboard() {
 						}
 					} else {
 						setAssistantStatus("idle");
+						let detail: string | undefined;
+						try {
+							const errBody = await transRes.json();
+							detail = errBody?.detail || errBody?.error || JSON.stringify(errBody);
+						} catch {
+							detail = `HTTP ${transRes.status}`;
+						}
+						showToast("Voice transcription failed", detail);
 					}
-				} catch (err) {
+				} catch (err: any) {
 					console.error("Transcription upload failed", err);
 					setAssistantStatus("idle");
+					showToast("Voice transcription failed", err?.message || "Network error");
 				}
 			};
 
 			mediaRecorder.start();
 			setIsRecording(true);
 			setAssistantStatus("listening");
-		} catch (err) {
+		} catch (err: any) {
 			console.error("Mic permissions blocked", err);
+			showToast("Microphone access denied", "Please allow microphone access in your browser settings.");
 		}
 	};
 
@@ -892,18 +913,34 @@ export default function DoctorDashboard() {
 		if (videoCallActive) {
 			// End call
 			setVideoCallActive(false);
+			setVideoCallRoomId(null);
+			setShareLink(null);
 			if (localStream) {
 				localStream.getTracks().forEach((track) => track.stop());
 				setLocalStream(null);
 			}
 		} else {
-			// Start call
+			// Start call - create room first
 			try {
+				// Create room via API
+				const roomRes = await fetch("/api/rooms", { method: "POST" });
+				if (!roomRes.ok) throw new Error(`Could not create room (${roomRes.status})`);
+				const room = await roomRes.json() as { room_id: string };
+				const roomId = room.room_id;
+
+				// Get media stream
 				const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
 				setLocalStream(s);
+
+				// Set room ID and generate share link for patient
+				setVideoCallRoomId(roomId);
+				const link = `${origin}/online/patient/${roomId}`;
+				setShareLink(link);
+
+				// Activate video call
 				setVideoCallActive(true);
 			} catch (err) {
-				console.error("Camera access failed", err);
+				console.error("Video consult failed", err);
 			}
 		}
 	};
@@ -1356,6 +1393,40 @@ export default function DoctorDashboard() {
 							{/* Video Consult Box */}
 							{videoCallActive && (
 								<div className="border-b border-neutral-100 bg-neutral-900">
+									{shareLink && (
+										<div className="border-b border-white/10 px-4 py-3 bg-black/50">
+											<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+												<div className="flex items-center gap-2 text-white">
+													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+														<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+														<circle cx="9" cy="7" r="4" />
+														<path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+														<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+													</svg>
+													<span className="text-[10px] font-bold uppercase tracking-wider text-orange-400">Room Code: {videoCallRoomId}</span>
+													<span className="text-[10px] text-neutral-400">Share this link with the patient:</span>
+												</div>
+												<div className="flex items-center gap-2">
+													<input
+														type="text"
+														value={shareLink}
+														readOnly
+														className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-[9px] font-mono text-white w-64 sm:w-96 truncate"
+														aria-label="Video call share link"
+													/>
+													<button
+														onClick={() => {
+															navigator.clipboard.writeText(shareLink);
+															showToast("Link copied", "Patient join link copied to clipboard");
+														}}
+														className="rounded-lg bg-orange-500 text-black px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-orange-400 transition-colors whitespace-nowrap"
+													>
+														Copy Link
+													</button>
+												</div>
+											</div>
+										</div>
+									)}
 									<ClinicianVideoPanel
 										selfStream={localStream}
 										peerStream={videoState.remoteStream}
@@ -1424,13 +1495,13 @@ export default function DoctorDashboard() {
 													{selectedHistory.report}
 												</div>
 
-												<div className="flex items-center justify-between border-t border-neutral-100 pt-4">
+												<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-neutral-100 pt-4">
 													<span className="text-[10px] text-neutral-400">
 														Marking viewed will automatically navigate you to the next patient's summary.
 													</span>
 													<button
 														onClick={() => selectedPatientId && markSummaryAsViewed(selectedPatientId)}
-														className="rounded-lg bg-neutral-950 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap flex items-center gap-1.5"
+														className="self-end sm:self-auto shrink-0 rounded-lg bg-neutral-950 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors whitespace-nowrap flex items-center gap-1.5"
 													>
 														<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
 															<polyline points="20 6 9 17 4 12" />
