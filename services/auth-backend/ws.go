@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -12,99 +13,196 @@ import (
 
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		return true // Allow all origins for dev/hackathon
+		// TODO: Restrict this in production.
+		return true
 	},
 }
 
-// Hub maintains the set of active WebSocket clients for dashboard events
+// -----------------------------------------------------------------------------
+// Dashboard WebSocket Hub
+// -----------------------------------------------------------------------------
+
+// DashboardClient wraps a websocket connection with a write mutex.
+// Gorilla WebSocket allows one concurrent reader and one concurrent writer,
+// but multiple concurrent writers are not safe.
+type DashboardClient struct {
+	conn    *websocket.Conn
+	writeMu sync.Mutex
+}
+
+func (c *DashboardClient) WriteMessage(messageType int, data []byte) error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	return c.conn.WriteMessage(messageType, data)
+}
+
+func (c *DashboardClient) Close() error {
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+
+	return c.conn.Close()
+}
+
+// DashboardHub maintains active WebSocket clients by history ID.
 type DashboardHub struct {
-	mu          sync.Mutex
-	subscribers map[string]map[*websocket.Conn]bool // history_id -> conns
+	mu          sync.RWMutex
+	subscribers map[string]map[*DashboardClient]bool
 }
 
 var Hub = &DashboardHub{
-	subscribers: make(map[string]map[*websocket.Conn]bool),
+	subscribers: make(map[string]map[*DashboardClient]bool),
 }
 
-func (h *DashboardHub) Subscribe(historyID string, conn *websocket.Conn) {
+func (h *DashboardHub) Subscribe(historyID string, client *DashboardClient) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
 	if _, ok := h.subscribers[historyID]; !ok {
-		h.subscribers[historyID] = make(map[*websocket.Conn]bool)
+		h.subscribers[historyID] = make(map[*DashboardClient]bool)
 	}
-	h.subscribers[historyID][conn] = true
+
+	h.subscribers[historyID][client] = true
+
 	log.Printf("[WS HUB] New subscriber for history: %s", historyID)
 }
 
-func (h *DashboardHub) Unsubscribe(historyID string, conn *websocket.Conn) {
+func (h *DashboardHub) Unsubscribe(historyID string, client *DashboardClient) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+
 	if conns, ok := h.subscribers[historyID]; ok {
-		delete(conns, conn)
+		delete(conns, client)
+
 		if len(conns) == 0 {
 			delete(h.subscribers, historyID)
 		}
 	}
+
 	log.Printf("[WS HUB] Subscriber left for history: %s", historyID)
 }
 
 func (h *DashboardHub) Broadcast(historyID string, event interface{}) {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	conns, ok := h.subscribers[historyID]
-	if !ok {
-		return
-	}
-
 	payload, err := json.Marshal(event)
 	if err != nil {
 		log.Printf("[WS HUB] Broadcast marshal failed: %v", err)
 		return
 	}
 
-	for conn := range conns {
-		go func(c *websocket.Conn) {
-			err := c.WriteMessage(websocket.TextMessage, payload)
-			if err != nil {
+	// Copy the clients while holding the lock.
+	// Do NOT perform network I/O while holding h.mu.
+	h.mu.RLock()
+
+	conns := make([]*DashboardClient, 0)
+
+	if subscribers, ok := h.subscribers[historyID]; ok {
+		for client := range subscribers {
+			conns = append(conns, client)
+		}
+	}
+
+	h.mu.RUnlock()
+
+	// Each client has its own write mutex.
+	for _, client := range conns {
+		go func(c *DashboardClient) {
+			if err := c.WriteMessage(websocket.TextMessage, payload); err != nil {
 				log.Printf("[WS HUB] Write error: %v", err)
-				c.Close()
+
+				_ = c.Close()
 				h.Unsubscribe(historyID, c)
 			}
-		}(conn)
+		}(client)
 	}
 }
 
 func ServeDashboardWS(w http.ResponseWriter, r *http.Request) {
-	historyID := r.URL.Path[len("/ws/dashboard/"):]
+	const prefix = "/ws/dashboard/"
+
+	if !strings.HasPrefix(r.URL.Path, prefix) {
+		http.Error(w, "invalid dashboard websocket path", http.StatusBadRequest)
+		return
+	}
+
+	historyID := strings.TrimPrefix(r.URL.Path, prefix)
+
 	if historyID == "" {
 		http.Error(w, "missing history id", http.StatusBadRequest)
 		return
 	}
 
-	// Upgrade connection
+	// Upgrade connection.
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("WS upgrade failed: %v", err)
+		log.Printf("[WS DASHBOARD] Upgrade failed: %v", err)
 		return
 	}
-	defer conn.Close()
 
-	Hub.Subscribe(historyID, conn)
-	defer Hub.Unsubscribe(historyID, conn)
+	client := &DashboardClient{
+		conn: conn,
+	}
 
-	// Keep connection alive / drain incoming messages
+	defer func() {
+		_ = client.Close()
+	}()
+
+	Hub.Subscribe(historyID, client)
+	defer Hub.Unsubscribe(historyID, client)
+
+	// Keep connection alive / drain incoming messages.
 	for {
-		_, _, err := conn.ReadMessage()
-		if err != nil {
+		if _, _, err := conn.ReadMessage(); err != nil {
 			break
 		}
 	}
 }
 
-// 1:1 WebRTC Signaling Relay
+// -----------------------------------------------------------------------------
+// 1:1 WebRTC Signaling
+// -----------------------------------------------------------------------------
+
+// SignalPeer wraps a WebSocket connection with a write mutex.
+type SignalPeer struct {
+	conn    *websocket.Conn
+	writeMu sync.Mutex
+}
+
+func (p *SignalPeer) WriteMessage(messageType int, data []byte) error {
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+
+	return p.conn.WriteMessage(messageType, data)
+}
+
+func (p *SignalPeer) WriteJSON(v interface{}) error {
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+
+	return p.conn.WriteJSON(v)
+}
+
+func (p *SignalPeer) WriteControl(
+	messageType int,
+	data []byte,
+	deadline time.Time,
+) error {
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+
+	return p.conn.WriteControl(messageType, data, deadline)
+}
+
+func (p *SignalPeer) Close() error {
+	p.writeMu.Lock()
+	defer p.writeMu.Unlock()
+
+	return p.conn.Close()
+}
+
+// PeerConn represents one signaling room.
 type PeerConn struct {
-	mu    sync.Mutex
-	peers map[string]*websocket.Conn // role -> conn
+	mu    sync.RWMutex
+	peers map[string]*SignalPeer
 }
 
 type SignalRoomManager struct {
@@ -119,97 +217,196 @@ var SignalRooms = &SignalRoomManager{
 func (m *SignalRoomManager) GetOrCreateRoom(roomID string) *PeerConn {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if _, ok := m.rooms[roomID]; !ok {
-		m.rooms[roomID] = &PeerConn{
-			peers: make(map[string]*websocket.Conn),
+
+	room, ok := m.rooms[roomID]
+	if !ok {
+		room = &PeerConn{
+			peers: make(map[string]*SignalPeer),
 		}
+
+		m.rooms[roomID] = room
 	}
-	return m.rooms[roomID]
+
+	return room
 }
 
-func (m *SignalRoomManager) RemovePeer(roomID string, role string) {
+// RemovePeer removes the peer only if it is still the same connection.
+//
+// This is important when a client reconnects with the same role.
+// Otherwise the old connection's deferred cleanup could accidentally
+// delete the newly connected peer.
+func (m *SignalRoomManager) RemovePeer(
+	roomID string,
+	role string,
+	peer *SignalPeer,
+) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if room, ok := m.rooms[roomID]; ok {
-		room.mu.Lock()
-		delete(room.peers, role)
-		empty := len(room.peers) == 0
-		room.mu.Unlock()
 
-		if empty {
-			delete(m.rooms, roomID)
-		}
+	room, ok := m.rooms[roomID]
+	if !ok {
+		return
+	}
+
+	room.mu.Lock()
+
+	current, exists := room.peers[role]
+
+	if exists && current == peer {
+		delete(room.peers, role)
+	}
+
+	empty := len(room.peers) == 0
+
+	room.mu.Unlock()
+
+	if empty {
+		delete(m.rooms, roomID)
 	}
 }
 
 func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
-	// Expected route format: /ws/signal/{role}/{room_id}
-	// We parse it manually from the path
-	path := r.URL.Path
-	// Simple path split
-	var role, roomID string
-	// /ws/signal/patient/1234 -> ["", "ws", "signal", "patient", "1234"]
-	parts := splitPath(path)
-	if len(parts) < 5 {
+	// Expected:
+	//
+	// /ws/signal/{role}/{room_id}
+	//
+	// Example:
+	// /ws/signal/patient/1234
+	// /ws/signal/clinician/1234
+
+	const prefix = "/ws/signal/"
+
+	if !strings.HasPrefix(r.URL.Path, prefix) {
 		http.Error(w, "invalid signaling path", http.StatusBadRequest)
 		return
 	}
-	role = parts[3]
-	roomID = parts[4]
+
+	path := strings.TrimPrefix(r.URL.Path, prefix)
+
+	parts := strings.Split(path, "/")
+
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		http.Error(w, "invalid signaling path", http.StatusBadRequest)
+		return
+	}
+
+	role := parts[0]
+	roomID := parts[1]
 
 	if role != "patient" && role != "clinician" {
 		http.Error(w, "invalid role: "+role, http.StatusBadRequest)
 		return
 	}
 
+	// Upgrade WebSocket.
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("Signaling WS upgrade failed: %v", err)
+		log.Printf("[SIGNAL] WebSocket upgrade failed: %v", err)
 		return
 	}
-	defer conn.Close()
+
+	peer := &SignalPeer{
+		conn: conn,
+	}
+
+	defer func() {
+		_ = peer.Close()
+	}()
 
 	room := SignalRooms.GetOrCreateRoom(roomID)
+
+	// -------------------------------------------------------------------------
+	// Register peer.
+	// -------------------------------------------------------------------------
+
+	var existingPeer *SignalPeer
+
 	room.mu.Lock()
-	// Kick existing peer with same role
+
 	if existing, ok := room.peers[role]; ok {
-		existing.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(4000, "replaced"), time.Now().Add(time.Second))
-		existing.Close()
+		existingPeer = existing
 	}
-	room.peers[role] = conn
+
+	room.peers[role] = peer
+
 	room.mu.Unlock()
 
-	defer SignalRooms.RemovePeer(roomID, role)
+	// Kick the previous connection outside the room lock.
+	if existingPeer != nil {
+		closePayload := websocket.FormatCloseMessage(
+			4000,
+			"replaced",
+		)
 
-	// Send initial "ready" state to client
+		_ = existingPeer.WriteControl(
+			websocket.CloseMessage,
+			closePayload,
+			time.Now().Add(time.Second),
+		)
+
+		_ = existingPeer.Close()
+	}
+
+	// Make sure this particular connection does not remove a newer
+	// connection using the same role.
+	defer SignalRooms.RemovePeer(roomID, role, peer)
+
+	// -------------------------------------------------------------------------
+	// Find the other peer.
+	// -------------------------------------------------------------------------
+
 	otherRole := "clinician"
+
 	if role == "clinician" {
 		otherRole = "patient"
 	}
 
-	room.mu.Lock()
-	otherConn, hasOther := room.peers[otherRole]
-	room.mu.Unlock()
+	room.mu.RLock()
+	otherPeer, hasOther := room.peers[otherRole]
+	room.mu.RUnlock()
 
-	var otherVal interface{} = nil
+	// -------------------------------------------------------------------------
+	// Send initial ready state.
+	// -------------------------------------------------------------------------
+
+	var otherVal interface{}
+
 	if hasOther {
 		otherVal = otherRole
 	}
-	initialMsg, _ := json.Marshal(map[string]interface{}{
+
+	initialMsg := map[string]interface{}{
 		"type": "ready",
 		"peer": otherVal,
-	})
-	_ = conn.WriteMessage(websocket.TextMessage, initialMsg)
-
-	// Inform other peer that we joined
-	if hasOther {
-		joinMsg, _ := json.Marshal(map[string]string{
-			"type": "peer-joined",
-		})
-		_ = otherConn.WriteMessage(websocket.TextMessage, joinMsg)
-		// Send peer-joined to ourselves as well
-		_ = conn.WriteMessage(websocket.TextMessage, joinMsg)
 	}
+
+	if err := peer.WriteJSON(initialMsg); err != nil {
+		log.Printf("[SIGNAL] Failed to send ready message: %v", err)
+		return
+	}
+
+	// -------------------------------------------------------------------------
+	// Notify both peers that another peer joined.
+	// -------------------------------------------------------------------------
+
+	if hasOther {
+		joinMsg := map[string]string{
+			"type": "peer-joined",
+		}
+
+		if err := otherPeer.WriteJSON(joinMsg); err != nil {
+			log.Printf("[SIGNAL] Failed to notify other peer: %v", err)
+		}
+
+		if err := peer.WriteJSON(joinMsg); err != nil {
+			log.Printf("[SIGNAL] Failed to notify new peer: %v", err)
+			return
+		}
+	}
+
+	// -------------------------------------------------------------------------
+	// Relay signaling messages.
+	// -------------------------------------------------------------------------
 
 	for {
 		_, msg, err := conn.ReadMessage()
@@ -217,39 +414,40 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 
-		// Relay signal to the other peer
-		room.mu.Lock()
-		targetConn, ok := room.peers[otherRole]
-		room.mu.Unlock()
+		room.mu.RLock()
+		targetPeer := room.peers[otherRole]
+		room.mu.RUnlock()
 
-		if ok {
-			_ = targetConn.WriteMessage(websocket.TextMessage, msg)
+		if targetPeer == nil {
+			// Other peer isn't connected yet.
+			continue
+		}
+
+		if err := targetPeer.WriteMessage(
+			websocket.TextMessage,
+			msg,
+		); err != nil {
+			log.Printf("[SIGNAL] Relay write failed: %v", err)
 		}
 	}
 
-	// Notify other peer of disconnect
-	room.mu.Lock()
-	targetConn, ok := room.peers[otherRole]
-	room.mu.Unlock()
-	if ok {
-		leaveMsg, _ := json.Marshal(map[string]string{
+	// -------------------------------------------------------------------------
+	// Notify other peer that this connection left.
+	// -------------------------------------------------------------------------
+
+	room.mu.RLock()
+
+	targetPeer := room.peers[otherRole]
+
+	room.mu.RUnlock()
+
+	if targetPeer != nil {
+		leaveMsg := map[string]string{
 			"type": "peer-left",
-		})
-		_ = targetConn.WriteMessage(websocket.TextMessage, leaveMsg)
-	}
-}
+		}
 
-func splitPath(p string) []string {
-	var parts []string
-	var current string
-	for i := 0; i < len(p); i++ {
-		if p[i] == '/' {
-			parts = append(parts, current)
-			current = ""
-		} else {
-			current += string(p[i])
+		if err := targetPeer.WriteJSON(leaveMsg); err != nil {
+			log.Printf("[SIGNAL] Failed to send peer-left: %v", err)
 		}
 	}
-	parts = append(parts, current)
-	return parts
 }
