@@ -18,6 +18,10 @@ const nextConfig: NextConfig = {
         destination: `${pythonOrigin}/api/pre-screening/:id/interview`,
       },
       {
+        source: "/api/rooms/:path*",
+        destination: `${pythonOrigin}/api/rooms/:path*`,
+      },
+      {
         source: "/api/assistant/transcribe",
         destination: `${pythonOrigin}/api/assistant/transcribe`,
       },
