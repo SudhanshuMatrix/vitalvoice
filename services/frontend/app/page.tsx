@@ -1183,7 +1183,7 @@ export default function HealthHiveLanding() {
             <span className="text-neutral-900 -ml-1">VOICE</span>
           </div>
           <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-400">
-            Built for SIH 2025 · Voice AI Patient Pre-Screening & Doctor Assistance
+            Built for SIH 2026 · Voice AI Patient Pre-Screening & Doctor Assistance
           </p>
           <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-400">
             Not a diagnostic device · research-grade signal

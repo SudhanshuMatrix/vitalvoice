@@ -188,13 +188,23 @@ func main() {
 
 // corsHandler sets CORS headers for preflight and standard requests
 func corsHandler(h http.Handler) http.Handler {
+	allowedOrigins := map[string]bool{
+		"https://truevoice-ai.onrender.com":   true,
+		"https://truevoice-utbp.onrender.com": true,
+		"http://localhost:3000":               true,
+		"http://127.0.0.1:3000":               true,
+		"http://localhost:8000":               true,
+		"http://127.0.0.1:8000":               true,
+		"http://localhost:5000":               true,
+		"http://127.0.0.1:5000":               true,
+	}
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		// Allow origin if not empty for prototype
 		if origin != "" {
-			w.Header().Set("Access-Control-Allow-Origin", origin)
-		} else {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
+			if allowedOrigins[origin] {
+				w.Header().Set("Access-Control-Allow-Origin", origin)
+			}
 		}
 		w.Header().Set("Access-Control-Allow-Methods", "POST, GET, OPTIONS, PUT, DELETE")
 		w.Header().Set("Access-Control-Allow-Headers", "Accept, Content-Type, Content-Length, Accept-Encoding, X-CSRF-Token, Authorization, X-Patient-Token")

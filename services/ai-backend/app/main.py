@@ -18,18 +18,29 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 
 app = FastAPI(title="TrueVoice AI Service")
 
+origins = [
+	"https://truevoice-utbp.onrender.com",
+	"https://truevoice-utbp.onrender.com/",
+	"https://truevoice-backend-8vlw.onrender.com",
+	"https://truevoice-backend-8vlw.onrender.com/",
+	"http://localhost:3000",
+	"http://127.0.0.1:3000",
+	"http://localhost:5000",
+	"http://127.0.0.1:5000",
+]
+
+for origin in settings.allowed_origins:
+	if origin not in origins:
+		origins.append(origin)
+
 app.add_middleware(
 	CORSMiddleware,
-	allow_origins=[
-		"https://truevoice-utbp.onrender.com",
-		"https://truevoice-utbp.onrender.com/",
-		"http://localhost:3000",
-		"http://127.0.0.1:3000"
-	],
+	allow_origins=origins,
 	allow_credentials=True,
 	allow_methods=["*"],
 	allow_headers=["*"],
 )
+
 
 @app.middleware("http")
 async def log_requests_dev(request: Request, call_next):

@@ -219,6 +219,7 @@ export default function PatientPreScreening() {
 	const [started, setStarted] = useState(false);
 	const [historyId, setHistoryId] = useState<string | null>(null);
 	const [patientToken, setPatientToken] = useState<string | null>(null);
+	const [isExistingHistory, setIsExistingHistory] = useState(false);
 	
 	const [aiQuestion, setAiQuestion] = useState("");
 	const [patientAnswerText, setPatientAnswerText] = useState("");
@@ -361,6 +362,7 @@ export default function PatientPreScreening() {
 						setPatientToken(data.patient_token);
 						await fetchPatientHistoryDetails(data.history_id, data.patient_token);
 						setStarted(true);
+						setIsExistingHistory(true);
 					}
 				})
 				.catch((err) => {
@@ -782,7 +784,7 @@ export default function PatientPreScreening() {
 							{t.start}
 						</button>
 					</div>
-				) : historyDetails?.timeline && historyDetails.timeline.length > 0 ? (
+				) : ((isExistingHistory && historyDetails) || (historyDetails?.timeline && historyDetails.timeline.length > 0)) ? (
 					/* Patient Dashboard View */
 					<div className="w-full flex flex-col gap-6 text-left">
 						{/* Welcome / Header */}
