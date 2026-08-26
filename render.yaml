@@ -36,7 +36,7 @@ services:
         fromService:
           name: truevoice-ai
           type: web
-          property: host
+          property: hostport
       - key: PORT
         value: 10000
       - key: ENV
@@ -60,7 +60,7 @@ services:
         fromService:
           name: truevoice-backend
           type: web
-          property: host
+          property: hostport
       - key: NEXT_PUBLIC_BACKEND_WS_URL
         sync: false
       - key: NEXT_PUBLIC_AI_ASSISTANT_NAME
@@ -69,4 +69,4 @@ services:
         fromService:
           name: truevoice-ai
           type: web
-          property: host
+          property: hostport

@@ -1,17 +1,25 @@
 import type { NextConfig } from "next";
 
-/** Proxy API calls to the FastAPI backend so the browser can use same-origin `/api/*` (fixes prod builds that would otherwise call localhost:8000). */
-const backendOrigin =
-  process.env.BACKEND_HTTP_ORIGIN?.replace(/\/$/, "") ||
-  process.env.NEXT_PUBLIC_BACKEND_HTTP_URL?.replace(/\/$/, "") ||
-  "http://127.0.0.1:5000";
+/** Ensure origin always has an http/https scheme. Render's fromService property:host gives a bare hostname. */
+function normaliseOrigin(raw: string | undefined, fallback: string): string {
+  const v = (raw ?? "").replace(/\/$/, "");
+  if (!v) return fallback;
+  if (v.startsWith("http://") || v.startsWith("https://")) return v;
+  return `http://${v}`;
+}
+
+/** Proxy API calls to the FastAPI backend so the browser can use same-origin `/api/*` */
+const backendOrigin = normaliseOrigin(
+  process.env.BACKEND_HTTP_ORIGIN || process.env.NEXT_PUBLIC_BACKEND_HTTP_URL,
+  "http://127.0.0.1:5000"
+);
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    const pythonOrigin =
-      process.env.AI_SERVICE_URL?.replace(/\/$/, "") ||
-      process.env.NEXT_PUBLIC_AI_SERVICE_URL?.replace(/\/$/, "") ||
-      "http://127.0.0.1:8000";
+    const pythonOrigin = normaliseOrigin(
+      process.env.AI_SERVICE_URL || process.env.NEXT_PUBLIC_AI_SERVICE_URL,
+      "http://127.0.0.1:8000"
+    );
     return [
       {
         source: "/api/pre-screening/:id/interview",
