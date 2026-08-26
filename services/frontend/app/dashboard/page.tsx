@@ -913,6 +913,16 @@ export default function DoctorDashboard() {
 	const handleStartVideoConsult = async () => {
 		if (videoCallActive) {
 			// End call
+			if (selectedPatientId && token) {
+				fetch(`${BACKEND_HTTP}/api/histories/${selectedPatientId}`, {
+					method: "PUT",
+					headers: {
+						"Content-Type": "application/json",
+						Authorization: `Bearer ${token}`,
+					},
+					body: JSON.stringify({ active_call_room_id: "" }),
+				}).catch((e) => console.error("Failed to clear active call:", e));
+			}
 			setVideoCallActive(false);
 			setVideoCallRoomId(null);
 			setShareLink(null);
@@ -929,6 +939,19 @@ export default function DoctorDashboard() {
 				if (!roomRes.ok) throw new Error(`Could not create room (${roomRes.status})`);
 				const room = await roomRes.json() as { room_id: string };
 				const roomId = room.room_id;
+
+				// Save active call room ID to history
+				if (selectedPatientId && token) {
+					const updateRes = await fetch(`${BACKEND_HTTP}/api/histories/${selectedPatientId}`, {
+						method: "PUT",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${token}`,
+						},
+						body: JSON.stringify({ active_call_room_id: roomId }),
+					});
+					if (!updateRes.ok) throw new Error("Failed to notify patient of incoming call");
+				}
 
 				// Get media stream
 				const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });

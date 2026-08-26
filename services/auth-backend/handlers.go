@@ -455,6 +455,7 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		Attachments       []interface{} `json:"attachments"`
 		Report            *string       `json:"report,omitempty"`
 		AccessRequests    []interface{} `json:"access_requests"`
+		ActiveCallRoomID  *string       `json:"active_call_room_id,omitempty"`
 	}
 	history.Timeline = []interface{}{}
 	history.Messages = []interface{}{}
@@ -464,10 +465,11 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 
 	var docID sql.NullString
 	var cond sql.NullString
+	var callRoom sql.NullString
 	err = DB.QueryRow(`
-		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update 
+		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update, active_call_room_id 
 		FROM histories 
-		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate)
+		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate, &callRoom)
 	if err != nil {
 		http.Error(w, "history not found", http.StatusNotFound)
 		return
@@ -476,6 +478,10 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	if docID.Valid {
 		s := docID.String
 		history.DoctorID = &s
+	}
+	if callRoom.Valid {
+		s := callRoom.String
+		history.ActiveCallRoomID = &s
 	}
 	history.ConditionCategory = cond.String
 	history.AccessGranted = true
@@ -1487,9 +1493,10 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 }
 
 type UpdateHistoryRequest struct {
-	PatientName       string `json:"patient_name"`
-	AadhaarID         string `json:"aadhaar_id"`
-	ConditionCategory string `json:"condition_category"`
+	PatientName       string  `json:"patient_name"`
+	AadhaarID         string  `json:"aadhaar_id"`
+	ConditionCategory string  `json:"condition_category"`
+	ActiveCallRoomID  *string `json:"active_call_room_id"`
 }
 
 func UpdateHistory(w http.ResponseWriter, r *http.Request) {
@@ -1511,7 +1518,7 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.PatientName == "" && req.ConditionCategory == "" && req.AadhaarID == "" {
+	if req.PatientName == "" && req.ConditionCategory == "" && req.AadhaarID == "" && req.ActiveCallRoomID == nil {
 		http.Error(w, "at least one field is required to update", http.StatusBadRequest)
 		return
 	}
@@ -1519,6 +1526,16 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 	query := "UPDATE histories SET last_update = NOW()"
 	var params []interface{}
 	paramIdx := 1
+
+	if req.ActiveCallRoomID != nil {
+		query += fmt.Sprintf(", active_call_room_id = $%d", paramIdx)
+		if *req.ActiveCallRoomID == "" {
+			params = append(params, nil)
+		} else {
+			params = append(params, *req.ActiveCallRoomID)
+		}
+		paramIdx++
+	}
 
 	if req.PatientName != "" {
 		query += fmt.Sprintf(", patient_name = $%d", paramIdx)

@@ -213,6 +213,7 @@ func runMigrations() error {
 		`CREATE INDEX IF NOT EXISTS idx_histories_aadhaar ON histories(aadhaar_hash);`,
 		`CREATE INDEX IF NOT EXISTS idx_prescriptions_history ON prescriptions(health_history_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_attachments_history ON attachments(health_history_id);`,
+		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS active_call_room_id VARCHAR(50);`,
 	}
 
 	for _, query := range queries {

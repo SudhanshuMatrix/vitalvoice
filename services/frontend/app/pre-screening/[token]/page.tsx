@@ -248,6 +248,9 @@ export default function PatientPreScreening() {
 
 	// Video call join state
 	const [joinRoomCode, setJoinRoomCode] = useState("");
+	const [activeTab, setActiveTab] = useState<"interview" | "dashboard">("interview");
+	const [incomingCallRoomId, setIncomingCallRoomId] = useState<string | null>(null);
+	const [declinedCallRoomId, setDeclinedCallRoomId] = useState<string | null>(null);
 	// Toast notifications
 	const [toastError, setToastError] = useState<{ title: string; detail?: string } | null>(null);
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -390,11 +393,11 @@ export default function PatientPreScreening() {
 	useEffect(() => {
 		if (historyId && patientToken) {
 			fetchAccessRequests();
-			// Poll access requests every 10s
-			const interval = setInterval(fetchAccessRequests, 10000);
+			// Poll access requests every 3s
+			const interval = setInterval(fetchAccessRequests, 3000);
 			return () => clearInterval(interval);
 		}
-	}, [historyId, patientToken]);
+	}, [historyId, patientToken, declinedCallRoomId]);
 
 	const fetchAccessRequests = async () => {
 		if (!historyId || !patientToken) return;
@@ -407,9 +410,30 @@ export default function PatientPreScreening() {
 				} else {
 					setAccessRequests([]);
 				}
+				if (data.active_call_room_id) {
+					if (declinedCallRoomId !== data.active_call_room_id) {
+						setIncomingCallRoomId(data.active_call_room_id);
+					}
+				} else {
+					setIncomingCallRoomId(null);
+					setDeclinedCallRoomId(null);
+				}
 			}
 		} catch (err) {
 			console.error("Error fetching access requests:", err);
+		}
+	};
+
+	const handleAcceptCall = () => {
+		if (incomingCallRoomId) {
+			window.location.href = `/online/patient/${incomingCallRoomId}`;
+		}
+	};
+
+	const handleDeclineCall = () => {
+		if (incomingCallRoomId) {
+			setDeclinedCallRoomId(incomingCallRoomId);
+			setIncomingCallRoomId(null);
 		}
 	};
 
@@ -713,15 +737,6 @@ export default function PatientPreScreening() {
 		);
 	}
 
-	{toastError && (
-		<div className="fixed bottom-4 right-4 z-50 animate-slide-up">
-			<div className="bg-red-600 text-white rounded-lg shadow-lg px-4 py-3 min-w-[280px] max-w-sm">
-				<div className="font-bold text-sm">{toastError.title}</div>
-				{toastError.detail && <div className="text-xs opacity-90 mt-1">{toastError.detail}</div>}
-			</div>
-		</div>
-	)}
-
 	return (
 		<div className="min-h-screen bg-white text-neutral-900 flex flex-col relative overflow-hidden">
 			<DotPattern
@@ -733,6 +748,48 @@ export default function PatientPreScreening() {
 				height={22}
 				cr={0.9}
 			/>
+
+			{/* Incoming Call Dialog */}
+			{incomingCallRoomId && (
+				<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+					<div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl max-w-sm w-full text-center space-y-6 animate-in fade-in zoom-in-95 duration-200">
+						<div className="relative mx-auto h-20 w-20 flex items-center justify-center rounded-full bg-orange-100 text-orange-600">
+							<span className="absolute inset-0 rounded-full bg-orange-400/20 animate-ping" />
+							<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+								<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+								<circle cx="12" cy="13" r="4" />
+							</svg>
+						</div>
+						<div>
+							<h3 className="text-lg font-bold font-['Space_Grotesk'] text-neutral-900">Incoming Video Call</h3>
+							<p className="text-xs text-neutral-500 mt-1">Dr. {doctorName || "your doctor"} is calling you for consultation.</p>
+						</div>
+						<div className="flex gap-3">
+							<button
+								onClick={handleDeclineCall}
+								className="flex-1 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 py-3 text-xs font-bold uppercase tracking-wider transition-colors"
+							>
+								Decline
+							</button>
+							<button
+								onClick={handleAcceptCall}
+								className="flex-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white py-3 text-xs font-bold uppercase tracking-wider transition-colors shadow-lg shadow-emerald-600/20"
+							>
+								Accept Call
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{toastError && (
+				<div className="fixed bottom-4 right-4 z-50 animate-slide-up">
+					<div className="bg-red-600 text-white rounded-lg shadow-lg px-4 py-3 min-w-[280px] max-w-sm">
+						<div className="font-bold text-sm">{toastError.title}</div>
+						{toastError.detail && <div className="text-xs opacity-90 mt-1">{toastError.detail}</div>}
+					</div>
+				</div>
+			)}
 
 			{/* Top Bar with Language Switcher */}
 			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between">
@@ -779,10 +836,34 @@ export default function PatientPreScreening() {
 				</div>
 			</header>
 
+			{/* Tab Switcher (Only if existing history) */}
+			{isExistingHistory && historyDetails && (
+				<div className="relative z-30 bg-white border-b border-neutral-100 px-4 sm:px-6 flex items-center justify-center gap-6">
+					<button
+						onClick={() => setActiveTab("interview")}
+						className={cn(
+							"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none",
+							activeTab === "interview" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
+						)}
+					>
+						AI Pre-Screening
+					</button>
+					<button
+						onClick={() => setActiveTab("dashboard")}
+						className={cn(
+							"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none",
+							activeTab === "dashboard" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
+						)}
+					>
+						My Records &amp; Dashboard
+					</button>
+				</div>
+			)}
+
 			{/* Main Screen */}
 			<div className={cn(
 				"flex-1 flex items-center justify-center p-6 relative z-10 w-full mx-auto",
-				historyDetails ? "max-w-6xl" : "max-w-2xl"
+				(historyDetails && (activeTab === "dashboard" || started)) ? "max-w-6xl" : "max-w-2xl"
 			)}>
 				{!started ? (
 					/* Intro Screen */
@@ -805,7 +886,7 @@ export default function PatientPreScreening() {
 							{t.start}
 						</button>
 					</div>
-				) : ((isExistingHistory && historyDetails) || (historyDetails?.timeline && historyDetails.timeline.length > 0)) ? (
+				) : (activeTab === "dashboard" && historyDetails) ? (
 					/* Patient Dashboard View */
 					<div className="w-full flex flex-col gap-6 text-left">
 						{/* Welcome / Header */}
@@ -862,44 +943,6 @@ export default function PatientPreScreening() {
 							</div>
 						)}
 
-						{/* Video Call Join Section */}
-						<div className="bg-orange-50/30 border border-orange-200 rounded-2xl p-5 shadow-sm">
-							<h3 className="text-xs font-bold uppercase tracking-wider text-orange-600 mb-3 flex items-center gap-1.5">
-								<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-500">
-									<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-									<circle cx="12" cy="13" r="4" />
-								</svg>
-								Video Consultation
-							</h3>
-							<p className="text-xs text-neutral-600 leading-relaxed mb-4">
-								Your doctor can start a video consultation. Enter the 4-digit room code they shared with you to join the call.
-							</p>
-							<div className="flex flex-col sm:flex-row gap-3 max-w-md">
-								<input
-									type="text"
-									inputMode="numeric"
-									autoComplete="off"
-									maxLength={4}
-									placeholder="e.g. 4829"
-									onChange={(e) => setJoinRoomCode(e.target.value.replace(/\D/g, "").slice(0, 4))}
-									value={joinRoomCode}
-									className="flex-1 rounded-lg border border-neutral-200 bg-white px-4 py-2.5 text-lg font-mono tracking-[0.3em] text-center focus:border-orange-500 focus:outline-none"
-								/>
-								<button
-									onClick={() => {
-										if (joinRoomCode.length === 4) {
-											window.location.href = `/online/patient/${joinRoomCode}`;
-										} else {
-											showToast("Invalid room code", "Please enter a 4-digit room code");
-										}
-									}}
-									disabled={joinRoomCode.length !== 4}
-									className="rounded-lg bg-orange-500 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider hover:bg-orange-600 disabled:bg-neutral-300 disabled:text-neutral-500 transition-colors whitespace-nowrap"
-								>
-									Join Video Call
-								</button>
-							</div>
-						</div>
 
 						{/* Grid */}
 						<div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
