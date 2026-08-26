@@ -170,6 +170,7 @@ export default function DoctorDashboard() {
 
 	// WebRTC consultation streams
 	const [videoCallActive, setVideoCallActive] = useState(false);
+	const [videoCallStarting, setVideoCallStarting] = useState(false);
 	const [localStream, setLocalStream] = useState<MediaStream | null>(null);
 	const [micOn, setMicOn] = useState(true);
 	const [camOn, setCamOn] = useState(true);
@@ -921,6 +922,7 @@ export default function DoctorDashboard() {
 			}
 		} else {
 			// Start call - create room first
+			setVideoCallStarting(true);
 			try {
 				// Create room via API
 				const roomRes = await fetch("/api/rooms", { method: "POST" });
@@ -943,6 +945,8 @@ export default function DoctorDashboard() {
 				console.error("Video consult failed", err);
 				const message = err instanceof Error ? err.message : "Unknown error";
 				showToast("Video call failed", message);
+			} finally {
+				setVideoCallStarting(false);
 			}
 		}
 	};
@@ -1413,14 +1417,26 @@ export default function DoctorDashboard() {
 											</button>
 											<button
 												onClick={handleStartVideoConsult}
+												disabled={videoCallStarting}
 												className={cn(
 													"w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 sm:py-2 text-[10px] font-bold uppercase tracking-wider transition-colors whitespace-nowrap",
 													videoCallActive
 														? "bg-red-500 text-white hover:bg-red-600"
-														: "bg-orange-500 text-white hover:bg-orange-600"
+														: "bg-orange-500 text-white hover:bg-orange-600",
+													videoCallStarting && "opacity-75 cursor-not-allowed"
 												)}
 											>
-												{videoCallActive ? "Disconnect Consult" : "Start Video Consult"}
+												{videoCallStarting ? (
+													<>
+														<svg className="animate-spin -ml-1 mr-1 h-3 w-3 text-white" fill="none" viewBox="0 0 24 24">
+															<circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+															<path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+														</svg>
+														<span>Starting...</span>
+													</>
+												) : (
+													<span>{videoCallActive ? "Disconnect Consult" : "Start Video Consult"}</span>
+												)}
 											</button>
 										</>
 									)}
