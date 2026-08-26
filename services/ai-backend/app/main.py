@@ -69,6 +69,7 @@ async def log_requests_dev(request: Request, call_next):
 groq_client = GroqClient()
 
 from app.ws.gemini_live import router as gemini_live_router
+from app.api.rooms import router as rooms_router
 
 @app.on_event("startup")
 def _log_startup() -> None:
@@ -77,6 +78,7 @@ def _log_startup() -> None:
 		logger.info("%s loaded: %s", name, masked)
 
 app.include_router(gemini_live_router)
+app.include_router(rooms_router)
 
 # Global exception handler: full traceback in dev, safe message in production
 import traceback
