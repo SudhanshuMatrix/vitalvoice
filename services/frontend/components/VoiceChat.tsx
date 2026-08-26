@@ -3,9 +3,6 @@ import { useMicrophone } from "../hooks/useMicrophone";
 import { useVoiceActivity } from "../hooks/useVoiceActivity";
 import { useAudioAnalysis, AudioAnalysisResult } from "../hooks/useAudioAnalysis";
 import { useGeminiLive } from "../hooks/useGeminiLive";
-import CanvasLiveWaveform from "./CanvasLiveWaveform";
-import LiveWaveform from "./LiveWaveform";
-import AiWaveform from "./AiWaveform";
 import { cn } from "@/lib/utils";
 
 interface VoiceChatProps {
@@ -159,26 +156,14 @@ export function VoiceChat({
 						Ask the AI assistant anything...
 					</div>
 				) : (
-					/* Active Waveform Pill */
+					/* Active Status Pill */
 					<div className="flex-1 h-full min-w-0 overflow-hidden flex items-center">
-						<span className="h-2 w-2 rounded-full bg-red-500 mr-3 flex-shrink-0 tv-pulse-dot" />
-						
-						<div className="flex-1 h-full min-w-0 overflow-hidden flex items-center">
-							{isAiResponding && gemini.aiAnalyser ? (
-								/* Render actual AI playback waveform when responding */
-								<AiWaveform analyser={gemini.aiAnalyser} className="w-full h-full" />
-							) : (
-								/* Render real microphone waveform otherwise */
-								<LiveWaveform
-									isRecording={isActive && !isAiResponding}
-									stream={session?.stream || null}
-									height={36}
-									showBg={false}
-									showBorder={false}
-									padding="p-0"
-									className="w-full h-full"
-								/>
-							)}
+						<span className={cn(
+							"h-2 w-2 rounded-full mr-3 flex-shrink-0",
+							isAiResponding ? "bg-orange-500 animate-pulse" : "bg-red-500 tv-pulse-dot"
+						)} />
+						<div className="text-sm font-medium text-neutral-600 select-none">
+							{isAiResponding ? "Responding..." : "Listening..."}
 						</div>
 					</div>
 				)}
