@@ -65,3 +65,8 @@ services:
         sync: false
       - key: NEXT_PUBLIC_AI_ASSISTANT_NAME
         value: "TrueVoice AI Assistant"
+      - key: AI_SERVICE_URL
+        fromService:
+          name: truevoice-ai
+          type: web
+          property: host

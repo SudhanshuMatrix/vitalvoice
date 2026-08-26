@@ -8,7 +8,10 @@ const backendOrigin =
 
 const nextConfig: NextConfig = {
   async rewrites() {
-    const pythonOrigin = "http://127.0.0.1:8000";
+    const pythonOrigin =
+      process.env.AI_SERVICE_URL?.replace(/\/$/, "") ||
+      process.env.NEXT_PUBLIC_AI_SERVICE_URL?.replace(/\/$/, "") ||
+      "http://127.0.0.1:8000";
     return [
       {
         source: "/api/pre-screening/:id/interview",

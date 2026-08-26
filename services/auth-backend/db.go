@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
@@ -17,6 +18,12 @@ func InitDB() error {
 	if dbURL == "" {
 		dbURL = "postgres://postgres:postgres@localhost:5432/truevoice?sslmode=disable"
 		log.Printf("DATABASE_URL not set. Defaulting to %s", dbURL)
+	}
+
+	// Auto-detect and strip "-pooler." from Neon database URLs to avoid PgBouncer transaction-pooling errors
+	if strings.Contains(dbURL, "-pooler.") {
+		dbURL = strings.Replace(dbURL, "-pooler.", ".", 1)
+		log.Println("[DATABASE] Automatically stripped '-pooler' from Neon DATABASE_URL to establish direct connection and avoid PgBouncer errors.")
 	}
 
 	var err error
