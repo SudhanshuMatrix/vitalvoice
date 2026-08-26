@@ -939,8 +939,10 @@ export default function DoctorDashboard() {
 
 				// Activate video call
 				setVideoCallActive(true);
-			} catch (err) {
+			} catch (err: unknown) {
 				console.error("Video consult failed", err);
+				const message = err instanceof Error ? err.message : "Unknown error";
+				showToast("Video call failed", message);
 			}
 		}
 	};
@@ -988,9 +990,9 @@ export default function DoctorDashboard() {
 						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_400ms]" />
 					</span>
 				</span>
-			</div>
-		);
-	}
+				</div>
+			)
+		}
 
 	return (
 		<div

@@ -248,6 +248,15 @@ export default function PatientPreScreening() {
 
 	// Video call join state
 	const [joinRoomCode, setJoinRoomCode] = useState("");
+	// Toast notifications
+	const [toastError, setToastError] = useState<{ title: string; detail?: string } | null>(null);
+	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+	const showToast = (title: string, detail?: string) => {
+		setToastError({ title, detail });
+		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+		toastTimerRef.current = setTimeout(() => setToastError(null), 6000);
+	};
 
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 	const audioChunksRef = useRef<Blob[]>([]);
@@ -704,6 +713,15 @@ export default function PatientPreScreening() {
 		);
 	}
 
+	{toastError && (
+		<div className="fixed bottom-4 right-4 z-50 animate-slide-up">
+			<div className="bg-red-600 text-white rounded-lg shadow-lg px-4 py-3 min-w-[280px] max-w-sm">
+				<div className="font-bold text-sm">{toastError.title}</div>
+				{toastError.detail && <div className="text-xs opacity-90 mt-1">{toastError.detail}</div>}
+			</div>
+		</div>
+	)}
+
 	return (
 		<div className="min-h-screen bg-white text-neutral-900 flex flex-col relative overflow-hidden">
 			<DotPattern
@@ -871,6 +889,8 @@ export default function PatientPreScreening() {
 									onClick={() => {
 										if (joinRoomCode.length === 4) {
 											window.location.href = `/online/patient/${joinRoomCode}`;
+										} else {
+											showToast("Invalid room code", "Please enter a 4-digit room code");
 										}
 									}}
 									disabled={joinRoomCode.length !== 4}

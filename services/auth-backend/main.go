@@ -11,6 +11,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -177,8 +178,8 @@ func main() {
 		port = "5000"
 	}
 
-	// Expose standard CORS wrapper
-	handler := LoggingMiddleware(corsHandler(mux))
+	// Expose standard CORS wrapper with panic recovery
+	handler := recoveryHandler(LoggingMiddleware(corsHandler(mux)))
 
 	log.Printf("Server listening on port %s...", port)
 	if err := http.ListenAndServe(":"+port, handler); err != nil {
@@ -216,6 +217,50 @@ func corsHandler(h http.Handler) http.Handler {
 		}
 
 		h.ServeHTTP(w, r)
+	})
+}
+
+// recoveryHandler recovers from panics and returns appropriate error responses
+// In dev mode: returns full panic details with stack trace
+// In production: returns a safe generic error message
+func recoveryHandler(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		env := os.Getenv("ENV")
+		if env == "" {
+			env = "dev"
+		}
+
+		defer func() {
+			if err := recover(); err != nil {
+				// Get stack trace
+				var stackTrace string
+				if env == "dev" {
+					buf := make([]byte, 4096)
+					n := runtime.Stack(buf, false)
+					stackTrace = string(buf[:n])
+				}
+
+				log.Printf("PANIC RECOVERED: %v\n%s", err, stackTrace)
+
+				w.Header().Set("Content-Type", "application/json")
+				if env == "dev" {
+					w.WriteHeader(http.StatusInternalServerError)
+					json.NewEncoder(w).Encode(map[string]interface{}{
+						"error":      "panic",
+						"detail":     fmt.Sprintf("%v", err),
+						"traceback":  stackTrace,
+					})
+				} else {
+					w.WriteHeader(http.StatusInternalServerError)
+					json.NewEncoder(w).Encode(map[string]string{
+						"error":   "Internal Server Error",
+						"detail":  "An unexpected error occurred. Please try again.",
+					})
+				}
+			}
+		}()
+
+		next.ServeHTTP(w, r)
 	})
 }
 
