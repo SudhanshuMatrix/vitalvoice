@@ -5,6 +5,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -17,6 +18,12 @@ var upgrader = websocket.Upgrader{
 		// TODO: Restrict this in production.
 		return true
 	},
+}
+
+var uuidRegex = regexp.MustCompile(`^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$`)
+
+func isValidUUID(uuid string) bool {
+	return uuidRegex.MatchString(uuid)
 }
 
 func isDevMode() bool {
@@ -169,6 +176,10 @@ func ServeDashboardWS(w http.ResponseWriter, r *http.Request) {
 
 	// Validate history ID exists in DB
 	if DB != nil {
+		if !isValidUUID(historyID) {
+			handleWSError(w, r, "history not found", http.StatusNotFound)
+			return
+		}
 		var exists bool
 		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", historyID).Scan(&exists)
 		if err != nil {
@@ -350,6 +361,10 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 
 	// Validate room ID exists in DB
 	if DB != nil {
+		if !isValidUUID(roomID) {
+			handleWSError(w, r, "room not found", http.StatusNotFound)
+			return
+		}
 		var exists bool
 		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
 		if err != nil {
@@ -541,6 +556,10 @@ func ServeAudioWS(w http.ResponseWriter, r *http.Request) {
 
 	// Validate room ID exists in DB
 	if DB != nil {
+		if !isValidUUID(roomID) {
+			handleWSError(w, r, "room not found", http.StatusNotFound)
+			return
+		}
 		var exists bool
 		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
 		if err != nil {
