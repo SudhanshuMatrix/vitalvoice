@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import json
-from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks, Request
+from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -107,6 +107,19 @@ async def global_exception_handler(request: Request, exc: Exception):
 @app.get("/health")
 def health() -> dict:
 	return {"ok": True}
+
+@app.websocket("/ws/echo")
+async def websocket_echo(websocket: WebSocket):
+	await websocket.accept()
+	try:
+		while True:
+			data = await websocket.receive()
+			if "text" in data:
+				await websocket.send_text(data["text"])
+			elif "bytes" in data:
+				await websocket.send_bytes(data["bytes"])
+	except Exception:
+		pass
 
 # 1. Profile rephrasing
 class RephraseProfileReq(BaseModel):
