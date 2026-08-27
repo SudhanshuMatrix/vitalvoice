@@ -223,7 +223,7 @@ export default function DoctorDashboard() {
 		}
 	}, [assistantLanguage, selectedPatientId]);
 
-	// Select patient history detail loader with 5-second auto-polling for live updates
+	// Select patient history detail loader
 	useEffect(() => {
 		if (!selectedPatientId || !token) {
 			setSelectedHistory(null);
@@ -235,15 +235,6 @@ export default function DoctorDashboard() {
 			setSelectedHistory(null);
 			fetchHistoryDetail(selectedPatientId, token, false);
 		}
-
-		// Poll every 5 seconds for live voice/timeline updates
-		const interval = setInterval(() => {
-			if (!isEditingPatient) {
-				fetchHistoryDetail(selectedPatientId, token, true);
-			}
-		}, 5000);
-
-		return () => clearInterval(interval);
 	}, [selectedPatientId, token, isEditingPatient]);
 
 	const fetchDoctorData = async (jwtToken: string) => {
