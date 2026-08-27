@@ -68,11 +68,11 @@ export default function DoctorDashboard() {
 	const [origin, setOrigin] = useState("");
 	const [assistantLanguage, setAssistantLanguage] = useState("en");
 	// Toast notifications
-	const [toastError, setToastError] = useState<{ title: string; detail?: string } | null>(null);
+	const [toastError, setToastError] = useState<{ title: string; detail?: string; type?: "success" | "error" } | null>(null);
 	const toastTimerRef = useRef<NodeJS.Timeout | null>(null);
 
-	const showToast = (title: string, detail?: string) => {
-		setToastError({ title, detail });
+	const showToast = (title: string, detail?: string, type: "success" | "error" = "error") => {
+		setToastError({ title, detail, type });
 		if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
 		toastTimerRef.current = setTimeout(() => setToastError(null), 6000);
 	};
@@ -395,6 +395,7 @@ export default function DoctorDashboard() {
 		copyToClipboard(url);
 		setCopiedLink(true);
 		setTimeout(() => setCopiedLink(false), 2000);
+		showToast("Link copied", "Patient pre-screening link copied to clipboard", "success");
 	};
 
 	const handleLogout = () => {
@@ -892,21 +893,33 @@ export default function DoctorDashboard() {
 	const handleStartVideoConsult = async () => {
 		if (videoCallActive) {
 			// End call
-			if (selectedPatientId && token) {
-				fetch(`${BACKEND_HTTP}/api/histories/${selectedPatientId}`, {
-					method: "PUT",
-					headers: {
-						"Content-Type": "application/json",
-						Authorization: `Bearer ${token}`,
-					},
-					body: JSON.stringify({ active_call_room_id: "" }),
-				}).catch((e) => console.error("Failed to clear active call:", e));
+			try {
+				if (selectedPatientId && token) {
+					fetch(`${BACKEND_HTTP}/api/histories/${selectedPatientId}`, {
+						method: "PUT",
+						headers: {
+							"Content-Type": "application/json",
+							Authorization: `Bearer ${token}`,
+						},
+						body: JSON.stringify({ active_call_room_id: "" }),
+					}).catch((e) => console.error("Failed to clear active call:", e));
+				}
+			} catch (e) {
+				console.error("Failed to call end consult API:", e);
 			}
+
 			setVideoCallActive(false);
 			setVideoCallRoomId(null);
 			setShareLink(null);
+
 			if (localStream) {
-				localStream.getTracks().forEach((track) => track.stop());
+				try {
+					localStream.getTracks().forEach((track) => {
+						try { track.stop(); } catch (err) {}
+					});
+				} catch (e) {
+					console.error("Failed to stop local stream tracks:", e);
+				}
 				setLocalStream(null);
 			}
 		} else {
@@ -1015,20 +1028,28 @@ export default function DoctorDashboard() {
 				cr={0.8}
 			/>
 
-			{/* ── Error Toast ── */}
+			{/* ── Error/Success Toast ── */}
 			{toastError && (
 				<div className="fixed bottom-5 right-5 z-[9999] max-w-sm w-full animate-in slide-in-from-bottom-4 fade-in duration-200">
 					<div className="bg-neutral-950 text-white rounded-2xl shadow-xl border border-neutral-800 overflow-hidden">
 						<div className="flex items-start gap-3 p-4">
-							<span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-500/20 text-red-400">
-								<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
-									<line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-								</svg>
-							</span>
+							{toastError.type === "success" ? (
+								<span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+									<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+										<polyline points="20 6 9 17 4 12" />
+									</svg>
+								</span>
+							) : (
+								<span className="mt-0.5 shrink-0 flex h-5 w-5 items-center justify-center rounded-full bg-red-500/20 text-red-400">
+									<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3">
+										<line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
+									</svg>
+								</span>
+							)}
 							<div className="flex-1 min-w-0">
 								<p className="text-[11px] font-bold text-white leading-tight">{toastError.title}</p>
 								{toastError.detail && (
-									<p className="mt-1 text-[10px] text-neutral-400 leading-relaxed break-words font-mono">
+									<p className="mt-1 text-[10px] text-neutral-400 leading-relaxed break-words font-mono font-medium">
 										{toastError.detail}
 									</p>
 								)}
@@ -1125,6 +1146,7 @@ export default function DoctorDashboard() {
 										copyToClipboard(url);
 										setCopiedModalLink(true);
 										setTimeout(() => setCopiedModalLink(false), 2000);
+										showToast("Link copied", "Pre-screening link copied to clipboard", "success");
 									}}
 									className="rounded-lg bg-neutral-950 text-white px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors min-w-[90px]"
 								>
@@ -1447,53 +1469,55 @@ export default function DoctorDashboard() {
 
 							{/* Video Consult Box */}
 							{videoCallActive && (
-								<div className="border-b border-neutral-100 bg-neutral-900">
-									{shareLink && (
-										<div className="border-b border-white/10 px-4 py-3 bg-black/50">
-											<div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-												<div className="flex items-center gap-2 text-white">
-													<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
-														<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-														<circle cx="9" cy="7" r="4" />
-														<path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-														<path d="M16 3.13a4 4 0 0 1 0 7.75" />
-													</svg>
-													<span className="text-[10px] font-bold uppercase tracking-wider text-orange-400">Room Code: {videoCallRoomId}</span>
-													<span className="text-[10px] text-neutral-400">Share this link with the patient:</span>
-												</div>
-												<div className="flex items-center gap-2">
-													<input
-														type="text"
-														value={shareLink}
-														readOnly
-														className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-[9px] font-mono text-white w-64 sm:w-96 truncate"
-														aria-label="Video call share link"
-													/>
-													<button
-														onClick={() => {
-															navigator.clipboard.writeText(shareLink);
-															showToast("Link copied", "Patient join link copied to clipboard");
-														}}
-														className="rounded-lg bg-orange-500 text-black px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-orange-400 transition-colors whitespace-nowrap"
-													>
-														Copy Link
-													</button>
+								<div className="border-b border-neutral-100 bg-neutral-900 py-4 flex justify-center">
+									<div className="max-w-[480px] w-full mx-auto bg-neutral-950 rounded-xl overflow-hidden shadow-lg border border-neutral-800">
+										{shareLink && (
+											<div className="border-b border-white/10 px-4 py-3 bg-black/50">
+												<div className="flex flex-col gap-2">
+													<div className="flex items-center gap-2 text-white">
+														<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+															<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+															<circle cx="9" cy="7" r="4" />
+															<path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+															<path d="M16 3.13a4 4 0 0 1 0 7.75" />
+														</svg>
+														<span className="text-[10px] font-bold uppercase tracking-wider text-orange-400">Room Code: {videoCallRoomId}</span>
+													</div>
+													<div className="text-[9px] text-neutral-400">Share this link with the patient:</div>
+													<div className="flex items-center gap-2">
+														<input
+															type="text"
+															value={shareLink}
+															readOnly
+															className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-[9px] font-mono text-white flex-1 min-w-0 truncate"
+															aria-label="Video call share link"
+														/>
+														<button
+															onClick={() => {
+																navigator.clipboard.writeText(shareLink);
+																showToast("Link copied", "Patient join link copied to clipboard", "success");
+															}}
+															className="rounded-lg bg-orange-500 text-black px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-orange-400 transition-colors whitespace-nowrap"
+														>
+															Copy Link
+														</button>
+													</div>
 												</div>
 											</div>
-										</div>
-									)}
-									<ClinicianVideoPanel
-										selfStream={localStream}
-										peerStream={videoState.remoteStream}
-										peerPresent={videoState.peerPresent}
-										signalingConnected={videoState.signalingConnected}
-										peerConnected={videoState.peerConnected}
-										micOn={micOn}
-										camOn={camOn}
-										camAvailable={true}
-										onToggleMic={handleToggleMic}
-										onToggleCam={handleToggleCam}
-									/>
+										)}
+										<ClinicianVideoPanel
+											selfStream={localStream}
+											peerStream={videoState.remoteStream}
+											peerPresent={videoState.peerPresent}
+											signalingConnected={videoState.signalingConnected}
+											peerConnected={videoState.peerConnected}
+											micOn={micOn}
+											camOn={camOn}
+											camAvailable={true}
+											onToggleMic={handleToggleMic}
+											onToggleCam={handleToggleCam}
+										/>
+									</div>
 								</div>
 							)}
 
