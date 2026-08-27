@@ -197,19 +197,7 @@ export default function DoctorDashboard() {
 		setOrigin(window.location.origin);
 	}, []);
 
-	// Refresh patient list periodically, and retry doctor profile if loading failed
-	useEffect(() => {
-		if (!token) return;
 
-		const interval = setInterval(() => {
-			fetchPatients(token, true); // silent refresh
-			if (!doctorProfile) {
-				fetchDoctorData(token);
-			}
-		}, 10000); // Poll every 10 seconds for live updates and retries
-
-		return () => clearInterval(interval);
-	}, [token, doctorProfile]);
 
 	// Reset assistant greeting with chosen language
 	useEffect(() => {
