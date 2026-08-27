@@ -364,24 +364,6 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate room ID exists in DB
-	if DB != nil {
-		if !isValidUUID(roomID) {
-			handleWSError(w, r, "room not found", http.StatusNotFound)
-			return
-		}
-		var exists bool
-		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
-		if err != nil {
-			handleWSError(w, r, "database error: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if !exists {
-			handleWSError(w, r, "room not found", http.StatusNotFound)
-			return
-		}
-	}
-
 	// Upgrade WebSocket.
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
@@ -552,29 +534,11 @@ func ServeAudioWS(w http.ResponseWriter, r *http.Request) {
 	}
 
 	role := parts[0]
-	roomID := parts[1]
+	_ = parts[1]
 
 	if role != "patient" && role != "clinician" {
 		handleWSError(w, r, "invalid role: "+role, http.StatusBadRequest)
 		return
-	}
-
-	// Validate room ID exists in DB
-	if DB != nil {
-		if !isValidUUID(roomID) {
-			handleWSError(w, r, "room not found", http.StatusNotFound)
-			return
-		}
-		var exists bool
-		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
-		if err != nil {
-			handleWSError(w, r, "database error: "+err.Error(), http.StatusInternalServerError)
-			return
-		}
-		if !exists {
-			handleWSError(w, r, "room not found", http.StatusNotFound)
-			return
-		}
 	}
 
 	// Establish connection to client
