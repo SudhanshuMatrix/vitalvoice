@@ -2,7 +2,8 @@ import asyncio
 import json
 import logging
 import base64
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+import os
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
 import httpx
 import websockets
 
@@ -15,24 +16,43 @@ router = APIRouter()
 
 @router.websocket("/ws/gemini-live/{role}/{room_id}")
 async def gemini_live_proxy(ws: WebSocket, role: str, room_id: str):
-	await ws.accept()
-	logger.info(f"[gemini_live] Connected: role={role}, room={room_id}")
-	
+	is_valid = True
+	err_msg = ""
+	status_code = 400
+
 	# 1. Verify room exists
 	room = rooms_mgr.get(room_id)
 	if room is None:
-		await ws.close(code=4404, reason=f"unknown room: {room_id}")
-		return
-		
-	# 2. Get API key
+		is_valid = False
+		err_msg = f"unknown room: {room_id}"
+		status_code = 404
+	else:
+		# 2. Get API key
+		api_key = settings.gemini_api_key.get_secret_value()
+		if not api_key or api_key == "mock-key-for-dev":
+			api_key = os.getenv("GEMINI_API_KEY", "")
+			if not api_key:
+				is_valid = False
+				err_msg = "Gemini API Key not configured"
+				status_code = 403
+
+	if not is_valid:
+		dev_mode = (os.getenv("MODE") or os.getenv("ENV") or settings.env or "").lower() == "dev"
+		if dev_mode:
+			await ws.accept()
+			await ws.send_json({"error": err_msg, "status": status_code})
+			await ws.close(code=4000)
+			return
+		else:
+			raise HTTPException(status_code=500, detail="Internal Server Error")
+
+	await ws.accept()
+	logger.info(f"[gemini_live] Connected: role={role}, room={room_id}")
+	
+	# Fetch API key again for connection
 	api_key = settings.gemini_api_key.get_secret_value()
 	if not api_key or api_key == "mock-key-for-dev":
-		import os
 		api_key = os.getenv("GEMINI_API_KEY", "")
-		if not api_key:
-			logger.error("[gemini_live] Gemini API Key not configured")
-			await ws.close(code=4403, reason="Gemini API Key not configured")
-			return
 			
 	# 3. Connect to Gemini Multimodal Live API
 	# BidiGenerateContent endpoint

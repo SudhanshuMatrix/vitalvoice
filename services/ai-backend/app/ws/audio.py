@@ -1,7 +1,8 @@
 import asyncio
 import logging
+import os
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect, HTTPException
 
 from app.config import settings
 from app.rooms import rooms as rooms_mgr
@@ -18,17 +19,33 @@ router = APIRouter()
 
 @router.websocket("/ws/audio/{role}/{room_id}")
 async def audio_ingress(ws: WebSocket, role: str, room_id: str, mode: str = "") -> None:
-    await ws.accept()
-    logger.info("[audio] incoming ws role=%s room=%s mode=%r", role, room_id, mode)
+    is_valid = True
+    err_msg = ""
+    status_code = 400
 
     if role not in _VALID_ROLES:
-        await ws.close(code=4404, reason=f"invalid role: {role}")
-        return
+        is_valid = False
+        err_msg = f"invalid role: {role}"
+        status_code = 400
+    else:
+        room = rooms_mgr.get(room_id)
+        if room is None:
+            is_valid = False
+            err_msg = f"unknown room: {room_id}"
+            status_code = 404
 
-    room = rooms_mgr.get(room_id)
-    if room is None:
-        await ws.close(code=4404, reason=f"unknown room: {room_id}")
-        return
+    if not is_valid:
+        dev_mode = (os.getenv("MODE") or os.getenv("ENV") or settings.env or "").lower() == "dev"
+        if dev_mode:
+            await ws.accept()
+            await ws.send_json({"error": err_msg, "status": status_code})
+            await ws.close(code=4000)
+            return
+        else:
+            raise HTTPException(status_code=500, detail="Internal Server Error")
+
+    await ws.accept()
+    logger.info("[audio] incoming ws role=%s room=%s mode=%r", role, room_id, mode)
 
     if role not in room.audio_distributors:
         room.audio_distributors[role] = AudioDistributor()

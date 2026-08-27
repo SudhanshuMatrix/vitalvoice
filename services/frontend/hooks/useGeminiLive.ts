@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
 import { MicrophoneSession } from "./useMicrophone";
+import { showErrorPopup } from "../lib/errorPopup";
 
 export interface useGeminiLiveProps {
 	session: MicrophoneSession | null;
@@ -25,6 +26,7 @@ export function useGeminiLive({
 	const activeSourcesRef = useRef<AudioBufferSourceNode[]>([]);
 	const nextPlayTimeRef = useRef<number>(0);
 	const workletNodeRef = useRef<AudioWorkletNode | null>(null);
+	const hasOpenedRef = useRef(false);
 
 	// Stop AI voice playback (Barge-in)
 	const stopAiPlayback = useCallback(() => {
@@ -69,6 +71,7 @@ export function useGeminiLive({
 		const wsUrl = `${protocol}//${window.location.hostname}:8000/ws/gemini-live/${role}/${roomId}`;
 		
 		console.log(`[GeminiLive] Connecting to proxy: ${wsUrl}`);
+		hasOpenedRef.current = false;
 		const ws = new WebSocket(wsUrl);
 		wsRef.current = ws;
 
@@ -79,6 +82,7 @@ export function useGeminiLive({
 		setAiAnalyser(playbackAnalyser);
 
 		ws.onopen = async () => {
+			hasOpenedRef.current = true;
 			console.log("[GeminiLive] Connected to proxy.");
 			setStatus("connected");
 
@@ -151,6 +155,10 @@ CRITICAL FOR LATENCY: Keep your verbal responses extremely short, direct, and co
 		ws.onmessage = async (event) => {
 			try {
 				const msg = JSON.parse(event.data);
+				if (msg && msg.error) {
+					console.error("[GeminiLive WS Error Message]:", msg.error, "Status:", msg.status);
+					return;
+				}
 
 				// Extract transcriptions
 				const inputTrans = msg.serverContent?.inputTranscription?.text;
@@ -185,6 +193,14 @@ CRITICAL FOR LATENCY: Keep your verbal responses extremely short, direct, and co
 		ws.onerror = (err) => {
 			console.error("[GeminiLive] Connection error", err);
 			setStatus("disconnected");
+			if (!hasOpenedRef.current) {
+				const mode = (process.env.MODE || process.env.ENV || "").toLowerCase();
+				if (mode === "dev") {
+					console.error("[GeminiLive WS ERROR in Dev Mode]");
+				} else {
+					showErrorPopup("Gemini Live connection handshake failed with HTTP 500.");
+				}
+			}
 		};
 	}, [session, role, roomId, onTranscript, stopAiPlayback, language]);
 

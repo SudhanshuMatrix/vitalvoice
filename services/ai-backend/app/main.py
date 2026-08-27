@@ -70,6 +70,7 @@ groq_client = GroqClient()
 
 from app.ws.gemini_live import router as gemini_live_router
 from app.api.rooms import router as rooms_router
+from app.ws.audio import router as audio_router
 
 @app.on_event("startup")
 def _log_startup() -> None:
@@ -79,6 +80,7 @@ def _log_startup() -> None:
 
 app.include_router(gemini_live_router)
 app.include_router(rooms_router)
+app.include_router(audio_router)
 
 # Global exception handler: full traceback in dev, safe message in production
 import traceback

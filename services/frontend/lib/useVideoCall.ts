@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { BACKEND_WS, Role } from "./types";
+import { showErrorPopup } from "./errorPopup";
 
 type SignalMsg =
   | { type: "ready"; peer: Role | null }
@@ -237,11 +238,13 @@ export function useVideoCall({ roomId, role, localStream, enabled, voiceOnly = f
 
     const openSignaling = () => {
       if (destroyedRef.current) return;
+      let hasOpened = false;
       const url = `${BACKEND_WS}/ws/signal/${role}/${encodeURIComponent(roomId)}`;
       const ws = new WebSocket(url);
       wsRef.current = ws;
 
       ws.onopen = () => {
+        hasOpened = true;
         console.log(tag, "signaling WS open");
         setState((s) => ({ ...s, signalingConnected: true, error: null }));
       };
@@ -261,15 +264,27 @@ export function useVideoCall({ roomId, role, localStream, enabled, voiceOnly = f
         }
       };
 
-      ws.onerror = () => {
-        /* reported via onclose */
+      ws.onerror = (err) => {
+        console.error(tag, "signaling WS error", err);
+        if (!hasOpened) {
+          const mode = (process.env.MODE || process.env.ENV || "").toLowerCase();
+          if (mode === "dev") {
+            console.error("[VideoCall WS ERROR in Dev Mode]");
+          } else {
+            showErrorPopup("Signaling server handshake failed with HTTP 500.");
+          }
+        }
       };
 
       ws.onmessage = async (ev) => {
-        let msg: SignalMsg;
+        let msg: any;
         try {
           msg = JSON.parse(typeof ev.data === "string" ? ev.data : "");
         } catch {
+          return;
+        }
+        if (msg && msg.error) {
+          console.error("[VideoCall WS Error Message]:", msg.error, "Status:", msg.status);
           return;
         }
         console.log(tag, "ws recv", msg.type, (msg as { peer?: string }).peer ?? "");

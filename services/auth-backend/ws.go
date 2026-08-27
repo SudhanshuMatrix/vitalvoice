@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +17,41 @@ var upgrader = websocket.Upgrader{
 		// TODO: Restrict this in production.
 		return true
 	},
+}
+
+func isDevMode() bool {
+	mode := os.Getenv("MODE")
+	if mode == "" {
+		mode = os.Getenv("ENV")
+	}
+	return strings.ToLower(mode) == "dev"
+}
+
+func handleWSError(w http.ResponseWriter, r *http.Request, errMsg string, statusCode int) {
+	if isDevMode() {
+		// Upgrade connection to WebSocket so we can show the error in wss
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			log.Printf("[WS ERROR] Upgrade failed: %v", err)
+			return
+		}
+		defer conn.Close()
+
+		// Write the error as a JSON message
+		errorMsg := map[string]interface{}{
+			"error":  errMsg,
+			"status": statusCode,
+		}
+		_ = conn.WriteJSON(errorMsg)
+	} else {
+		// Return 500 Internal Server Error in production / not set
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusInternalServerError)
+		_ = json.NewEncoder(w).Encode(map[string]string{
+			"error":  "Internal Server Error",
+			"detail": "An unexpected error occurred. Please try again.",
+		})
+	}
 }
 
 // -----------------------------------------------------------------------------
@@ -120,15 +156,29 @@ func ServeDashboardWS(w http.ResponseWriter, r *http.Request) {
 	const prefix = "/ws/dashboard/"
 
 	if !strings.HasPrefix(r.URL.Path, prefix) {
-		http.Error(w, "invalid dashboard websocket path", http.StatusBadRequest)
+		handleWSError(w, r, "invalid dashboard websocket path", http.StatusBadRequest)
 		return
 	}
 
 	historyID := strings.TrimPrefix(r.URL.Path, prefix)
 
 	if historyID == "" {
-		http.Error(w, "missing history id", http.StatusBadRequest)
+		handleWSError(w, r, "missing history id", http.StatusBadRequest)
 		return
+	}
+
+	// Validate history ID exists in DB
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", historyID).Scan(&exists)
+		if err != nil {
+			handleWSError(w, r, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			handleWSError(w, r, "history not found", http.StatusNotFound)
+			return
+		}
 	}
 
 	// Upgrade connection.
@@ -277,7 +327,7 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 	const prefix = "/ws/signal/"
 
 	if !strings.HasPrefix(r.URL.Path, prefix) {
-		http.Error(w, "invalid signaling path", http.StatusBadRequest)
+		handleWSError(w, r, "invalid signaling path", http.StatusBadRequest)
 		return
 	}
 
@@ -286,7 +336,7 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(path, "/")
 
 	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-		http.Error(w, "invalid signaling path", http.StatusBadRequest)
+		handleWSError(w, r, "invalid signaling path", http.StatusBadRequest)
 		return
 	}
 
@@ -294,8 +344,22 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 	roomID := parts[1]
 
 	if role != "patient" && role != "clinician" {
-		http.Error(w, "invalid role: "+role, http.StatusBadRequest)
+		handleWSError(w, r, "invalid role: "+role, http.StatusBadRequest)
 		return
+	}
+
+	// Validate room ID exists in DB
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
+		if err != nil {
+			handleWSError(w, r, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			handleWSError(w, r, "room not found", http.StatusNotFound)
+			return
+		}
 	}
 
 	// Upgrade WebSocket.
@@ -450,4 +514,110 @@ func ServeSignalWS(w http.ResponseWriter, r *http.Request) {
 			log.Printf("[SIGNAL] Failed to send peer-left: %v", err)
 		}
 	}
+}
+
+func ServeAudioWS(w http.ResponseWriter, r *http.Request) {
+	// Expected: /ws/audio/{role}/{room_id}
+	const prefix = "/ws/audio/"
+	if !strings.HasPrefix(r.URL.Path, prefix) {
+		handleWSError(w, r, "invalid audio WS path", http.StatusBadRequest)
+		return
+	}
+
+	path := strings.TrimPrefix(r.URL.Path, prefix)
+	parts := strings.Split(path, "/")
+	if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
+		handleWSError(w, r, "invalid audio WS path", http.StatusBadRequest)
+		return
+	}
+
+	role := parts[0]
+	roomID := parts[1]
+
+	if role != "patient" && role != "clinician" {
+		handleWSError(w, r, "invalid role: "+role, http.StatusBadRequest)
+		return
+	}
+
+	// Validate room ID exists in DB
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", roomID).Scan(&exists)
+		if err != nil {
+			handleWSError(w, r, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			handleWSError(w, r, "room not found", http.StatusNotFound)
+			return
+		}
+	}
+
+	// Establish connection to client
+	clientConn, err := upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		log.Printf("[WS AUDIO PROXY] Upgrade client failed: %v", err)
+		return
+	}
+	defer clientConn.Close()
+
+	// Dial the Python AI service
+	aiURL := os.Getenv("AI_SERVICE_URL")
+	if aiURL == "" {
+		aiURL = "http://localhost:8000"
+	}
+	// Convert http(s) to ws(s)
+	targetWSURL := strings.Replace(aiURL, "http://", "ws://", 1)
+	targetWSURL = strings.Replace(targetWSURL, "https://", "wss://", 1)
+	targetWSURL = targetWSURL + r.URL.Path
+	if r.URL.RawQuery != "" {
+		targetWSURL += "?" + r.URL.RawQuery
+	}
+
+	log.Printf("[WS AUDIO PROXY] Dialing AI service: %s", targetWSURL)
+	targetConn, _, err := websocket.DefaultDialer.Dial(targetWSURL, nil)
+	if err != nil {
+		log.Printf("[WS AUDIO PROXY] Dial AI service failed: %v", err)
+		// Send error back to client
+		_ = clientConn.WriteJSON(map[string]interface{}{
+			"error":  "AI audio service unavailable: " + err.Error(),
+			"status": http.StatusBadGateway,
+		})
+		return
+	}
+	defer targetConn.Close()
+
+	// Forward messages bidirectionally
+	errChan := make(chan error, 2)
+	go func() {
+		for {
+			mt, message, err := clientConn.ReadMessage()
+			if err != nil {
+				errChan <- err
+				return
+			}
+			err = targetConn.WriteMessage(mt, message)
+			if err != nil {
+				errChan <- err
+				return
+			}
+		}
+	}()
+
+	go func() {
+		for {
+			mt, message, err := targetConn.ReadMessage()
+			if err != nil {
+				errChan <- err
+				return
+			}
+			err = clientConn.WriteMessage(mt, message)
+			if err != nil {
+				errChan <- err
+				return
+			}
+		}
+	}()
+
+	<-errChan
 }

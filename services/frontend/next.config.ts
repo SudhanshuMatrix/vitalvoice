@@ -15,6 +15,10 @@ const backendOrigin = normaliseOrigin(
 );
 
 const nextConfig: NextConfig = {
+  env: {
+    ENV: process.env.ENV || "",
+    MODE: process.env.MODE || "",
+  },
   async rewrites() {
     const pythonOrigin = normaliseOrigin(
       process.env.AI_SERVICE_URL || process.env.NEXT_PUBLIC_AI_SERVICE_URL,

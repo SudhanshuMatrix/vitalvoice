@@ -166,6 +166,7 @@ func main() {
 	// WebSocket routes
 	mux.HandleFunc("/ws/dashboard/", ServeDashboardWS)
 	mux.HandleFunc("/ws/signal/", ServeSignalWS)
+	mux.HandleFunc("/ws/audio/", ServeAudioWS)
 
 	// Health check
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
