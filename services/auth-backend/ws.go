@@ -35,6 +35,7 @@ func isDevMode() bool {
 }
 
 func handleWSError(w http.ResponseWriter, r *http.Request, errMsg string, statusCode int) {
+	log.Printf("[WS ERROR] Path: %s, Error: %s, Status: %d", r.URL.Path, errMsg, statusCode)
 	if isDevMode() {
 		// Upgrade connection to WebSocket so we can show the error in wss
 		conn, err := upgrader.Upgrade(w, r, nil)
@@ -51,12 +52,16 @@ func handleWSError(w http.ResponseWriter, r *http.Request, errMsg string, status
 		}
 		_ = conn.WriteJSON(errorMsg)
 	} else {
-		// Return 500 Internal Server Error in production / not set
+		// Return appropriate HTTP status code
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusInternalServerError)
+		w.WriteHeader(statusCode)
+		detailMsg := errMsg
+		if statusCode == http.StatusInternalServerError {
+			detailMsg = "An unexpected error occurred. Please try again."
+		}
 		_ = json.NewEncoder(w).Encode(map[string]string{
-			"error":  "Internal Server Error",
-			"detail": "An unexpected error occurred. Please try again.",
+			"error":  http.StatusText(statusCode),
+			"detail": detailMsg,
 		})
 	}
 }

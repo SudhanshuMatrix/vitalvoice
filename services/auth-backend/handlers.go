@@ -408,6 +408,24 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !isValidUUID(id) {
+		http.Error(w, "history not found", http.StatusNotFound)
+		return
+	}
+
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", id).Scan(&exists)
+		if err != nil {
+			http.Error(w, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			http.Error(w, "history not found", http.StatusNotFound)
+			return
+		}
+	}
+
 	allowed, err := CheckHistoryAccess(r, id)
 	if err != nil {
 		http.Error(w, "auth check failed: "+err.Error(), http.StatusInternalServerError)
@@ -1506,6 +1524,24 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !isValidUUID(id) {
+		http.Error(w, "history not found", http.StatusNotFound)
+		return
+	}
+
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", id).Scan(&exists)
+		if err != nil {
+			http.Error(w, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			http.Error(w, "history not found", http.StatusNotFound)
+			return
+		}
+	}
+
 	allowed, err := CheckHistoryAccess(r, id)
 	if err != nil || !allowed {
 		http.Error(w, "access forbidden", http.StatusForbidden)
@@ -1575,6 +1611,24 @@ func DeleteHistory(w http.ResponseWriter, r *http.Request) {
 	if id == "" {
 		http.Error(w, "missing history id", http.StatusBadRequest)
 		return
+	}
+
+	if !isValidUUID(id) {
+		http.Error(w, "history not found", http.StatusNotFound)
+		return
+	}
+
+	if DB != nil {
+		var exists bool
+		err := DB.QueryRow("SELECT EXISTS(SELECT 1 FROM histories WHERE id = $1)", id).Scan(&exists)
+		if err != nil {
+			http.Error(w, "database error: "+err.Error(), http.StatusInternalServerError)
+			return
+		}
+		if !exists {
+			http.Error(w, "history not found", http.StatusNotFound)
+			return
+		}
 	}
 
 	allowed, err := CheckHistoryAccess(r, id)
