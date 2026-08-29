@@ -568,3 +568,15 @@ func loadDotEnv() {
 func splitPath(p string) []string {
 	return strings.Split(p, "/")
 }
+
+func normalizeURL(urlStr string, defaultScheme string) string {
+	urlStr = strings.TrimSpace(urlStr)
+	if urlStr == "" {
+		return ""
+	}
+	if !strings.HasPrefix(urlStr, "http://") && !strings.HasPrefix(urlStr, "https://") &&
+		!strings.HasPrefix(urlStr, "ws://") && !strings.HasPrefix(urlStr, "wss://") {
+		return defaultScheme + "://" + urlStr
+	}
+	return urlStr
+}

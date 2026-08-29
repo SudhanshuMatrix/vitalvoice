@@ -393,9 +393,6 @@ export default function PatientPreScreening() {
 	useEffect(() => {
 		if (historyId && patientToken) {
 			fetchAccessRequests();
-			// Poll access requests every 3s
-			const interval = setInterval(fetchAccessRequests, 3000);
-			return () => clearInterval(interval);
 		}
 	}, [historyId, patientToken, declinedCallRoomId]);
 

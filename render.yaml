@@ -19,6 +19,11 @@ services:
         value: production
       - key: DISABLE_LOCAL_EMBEDDINGS
         value: "true"
+      - key: GO_BACKEND_URL
+        fromService:
+          name: truevoice-backend
+          type: web
+          property: hostport
 
   # 2. Go Backend Service
   - type: web

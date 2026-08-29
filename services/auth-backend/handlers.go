@@ -147,7 +147,7 @@ func DoctorSignup(w http.ResponseWriter, r *http.Request) {
 }
 
 func rephraseBioWithAI(name, specialty, bio string) string {
-	aiURL := os.Getenv("AI_SERVICE_URL")
+	aiURL := normalizeURL(os.Getenv("AI_SERVICE_URL"), "http")
 	if aiURL == "" {
 		aiURL = "http://localhost:8000"
 	}
@@ -1348,7 +1348,7 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 	}
 
 	// 3. Request embedding from Python
-	aiURL := os.Getenv("AI_SERVICE_URL")
+	aiURL := normalizeURL(os.Getenv("AI_SERVICE_URL"), "http")
 	if aiURL == "" {
 		aiURL = "http://localhost:8000"
 	}

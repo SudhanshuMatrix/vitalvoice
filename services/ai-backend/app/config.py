@@ -25,6 +25,15 @@ class Settings(BaseSettings):
 			return [s.strip() for s in v.split(",") if s.strip()]
 		return v
 
+	@field_validator("go_backend_url", mode="before")
+	@classmethod
+	def normalise_go_backend_url(cls, v):
+		if isinstance(v, str):
+			v = v.strip().rstrip("/")
+			if v and not (v.startswith("http://") or v.startswith("https://")):
+				return f"http://{v}"
+		return v
+
 
 def mask_key(value: str) -> str:
 	if not value or value == "mock-key-for-dev":

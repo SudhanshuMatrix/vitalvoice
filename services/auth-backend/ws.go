@@ -550,7 +550,7 @@ func ServeAudioWS(w http.ResponseWriter, r *http.Request) {
 	defer clientConn.Close()
 
 	// Dial the Python AI service
-	aiURL := os.Getenv("AI_SERVICE_URL")
+	aiURL := normalizeURL(os.Getenv("AI_SERVICE_URL"), "http")
 	if aiURL == "" {
 		aiURL = "http://localhost:8000"
 	}
