@@ -1378,7 +1378,7 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 		ORDER BY vector <=> $1::vector ASC
 		LIMIT 5`, vectorStr, historyID)
 
-	var contextRecords []map[string]interface{}
+	contextRecords := []map[string]interface{}{}
 	if err == nil {
 		defer rows.Close()
 		for rows.Next() {
@@ -1507,6 +1507,7 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 	defer respGen.Body.Close()
 
 	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(respGen.StatusCode)
 	io.Copy(w, respGen.Body)
 }
 

@@ -343,11 +343,13 @@ async def transcribe_assistant_query(audio: UploadFile = File(...), language: st
 # 5. Assistant Response Generation
 class GenerateAssistantReq(BaseModel):
 	query: str
-	context_records: list[dict]
+	context_records: list[dict] | None = None
 	language: str = "en"
 
 @app.post("/api/assistant/generate")
 async def generate_assistant_response(req: GenerateAssistantReq):
+	if req.context_records is None:
+		req.context_records = []
 	system_prompt = (
 		"You are a helpful, secure, and permissions-aware Siri-like clinical AI assistant. "
 		"Your name is defined by the user interface environment. Answer the user's query about the patient's "
