@@ -448,24 +448,174 @@ async def generate_assistant_response(req: GenerateAssistantReq):
 		# Formulate answer text
 		answer_parts = []
 		
-		if any(w in query_lower for w in ["symptom", "fever", "cough", "pain", "problem", "ill", "sick"]):
-			if symptoms:
-				answer_parts.append(f"Recorded symptoms: {', '.join(set(symptoms))}.")
-			if transcripts:
-				answer_parts.append(f"Timeline logs: \"{'; '.join(set(transcripts[:3]))}\".")
-			if not symptoms and not transcripts:
-				answer_parts.append("No active symptoms or logs found in the pre-screening context.")
-		elif any(w in query_lower for w in ["medicine", "prescribe", "drug", "treatment", "pill", "tablet"]):
-			if prescriptions:
-				answer_parts.append(f"Prescribed medications: {', '.join(set(prescriptions))}.")
+		is_requesting_age = any(w in query_lower for w in ["age", "how old", "उम्र", "वर्ष", "वय", "বয়স", "वयसु", "வயது", "వయస్సు", "ವಯಸ್ಸು", "പ്രായം", "عمر"])
+		is_requesting_name = any(w in query_lower for w in ["name", "who is", "नाम", "नाव", "নাম", "పేరు", "பெயர்", "ಹೆಸರು", "പേര്", "نام"])
+		
+		patient_age = None
+		for r in req.context_records:
+			if r.get("source") == "clinical_report":
+				content = r.get("content", "")
+				import re
+				match = re.search(r'(?:उम्र|age|वय|বয়স|वयसु|வயது|వయస్సు|ವಯಸ್ಸು|പ്രായം|عمر)\s*(?:of|is|:|-)?\s*(\d+)|(\d+)\s*(?:वर्ष|years|year|वय|बर्ष|வயது|ఏళ్లు|ವರ್ಷ|ವರ್ഷം|سال)', content, re.IGNORECASE)
+				if match:
+					patient_age = match.group(1) or match.group(2)
+					break
+					
+		patient_name = None
+		for r in req.context_records:
+			if r.get("source") == "patient_demographics":
+				patient_name = r.get("patient_name")
+				break
+		if not patient_name:
+			for r in req.context_records:
+				if r.get("source") == "clinical_report":
+					content = r.get("content", "")
+					import re
+					match = re.search(r'(?:मरीज|patient|রোগী|रुग्ण|நோயாளி|ರೋಗি|രോഗി|مریض)\s*(?:name|नाम|नाव|নাম|పేరు|பெயர்|ಹೆಸರು|പേര്|نام)?\s*(?:is|:|-)?\s*([A-Z][a-zA-Z\s]+|[\u0900-\u097F\s]+)', content, re.IGNORECASE)
+					if match:
+						patient_name = match.group(1).strip()
+						break
+
+		_LOCALIZED_FALLBACKS = {
+			"en": "I couldn't locate specific details matching your query in this history's pre-screening records.",
+			"hi": "मुझे इस इतिहास के प्री-स्क्रीनिंग रिकॉर्ड में आपकी पूछताछ से मेल खाने वाले विशिष्ट विवरण नहीं मिले।",
+			"mr": "मला या इतिहासाच्या पूर्व-स्क्रीनिंग रेकॉर्डमध्ये आपल्या चौकशीशी जुळणारे विशिष्ट तपशील सापडले नाहीत.",
+			"bn": "আমি এই ইতিহাসের প্রাক-স্ক্রিনিং রেকর্ডে আপনার প্রশ্নের সাথে মেলে এমন কোনও সুনির্দিষ্ট বিবরণ খুঁজে পাইনি।",
+			"te": "ఈ చరిత్ర యొక్క ప్రీ-స్క్రీనింగ్ రికార్డులలో మీ ప్రశ్నకు సరిపోయే నిర్దిష్ట వివరాలను నేను కనుగొనలేకపోयाను.",
+			"ta": "இந்த வரலாற்றின் முன்-பரிசோதனை பதிவுகளில் உங்கள் கேள்விக்குரிய குறிப்பிட்ட விவரங்களை என்னால் கண்டுபிடிக்க முடியவில்லை.",
+			"ur": "مجھے اس تاریخ کے پری اسکریننگ ریکارڈز میں آپ کے سوال سے میل کھاتا ہوا کوئی خاص تفصیل نہیں ملا۔",
+			"gu": "મને આ ઇતિહાસના પ્રી-સ્ક્રીનીંગ રેકોર્ડ્સમાં તમારી પૂછપરછ સાથે મેળ ખાતી કોઈ ચોક્કસ વિગત મળી નથી.",
+			"kn": "ಈ ಇತಿಹಾಸದ ಪೂರ್ವ-ಸ್ಕ್ರೀನಿಂಗ್ ದಾಖಲೆಗಳಲ್ಲಿ ನಿಮ್ಮ ಪ್ರಶ್ನೆಗೆ ಹೊಂದುವ ನಿರ್ದಿಷ್ಟ ವಿವರಗಳನ್ನು ಕಂಡುಹಿಡಿಯಲು ನನಗೆ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.",
+			"ml": "ഈ ചരിത്രത്തിലെ പ്രീ-സ്ക്രീനിംഗ് റെക്കോർഡുകളിൽ നിങ്ങളുടെ അന്വേഷണവുമായി പൊരുത്തപ്പെടുന്ന നിർദ്ദിഷ്ട വിവരങ്ങളൊന്നും കണ്ടെത്താൻ എനിക്ക് കഴിഞ്ഞില്ല.",
+			"pa": "ਮੈਨੂੰ ਇਸ ਇਤਿਹਾਸ ਦੇ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਰਿਕਾਰਡਾਂ ਵਿੱਚ ਤੁਹਾਡੀ ਪੁੱਛਗਿੱਛ ਨਾਲ ਮੇਲ ਖਾਂਦਾ ਕੋਈ ਖਾਸ ਵੇਰਵਾ ਨਹੀਂ ਮਿਲਿਆ।",
+			"or": "ମୁଁ ଏହି ଇତିହାସର ପ୍ରି-ସ୍କ୍ରିନିଂ ରେକର୍ଡରେ ଆପଣଙ୍କ ପ୍ରଶ୍ନର କୌଣସି ନିର୍ଦ୍ଦିଷ୍ଟ ବିବରଣୀ ପାଇଲି ନାହିଁ।",
+			"as": "মই এই ইতিহাসৰ প্ৰাক-স্ক্ৰীনিং ৰেকৰ্ডত আপোনাৰ প্ৰশ্নৰ সৈতে মিল থকা কোনো নিৰ্দিষ্ট বিৱৰণ বিচাৰি নাপালোঁ।"
+		}
+
+		if is_requesting_age:
+			if patient_age:
+				local_ages = {
+					"en": f"The patient is {patient_age} years old.",
+					"hi": f"मरीज की उम्र {patient_age} वर्ष है।",
+					"mr": f"रुग्णाचे वय {patient_age} वर्षे आहे.",
+					"bn": f"রোগীর বয়স {patient_age} বছর।",
+					"te": f"రోగి వయస్సు {patient_age} సంవత్సరాలు.",
+					"ta": f"நோயாளியின் வயது {patient_age} ஆண்டுகள்.",
+					"ur": f"مریض की उम्र {patient_age} سال ہے۔",
+					"gu": f"દર્દીની ઉંમર {patient_age} વર્ષ છે.",
+					"kn": f"ರೋಗಿಯ ವಯಸ್ಸು {patient_age} ವರ್ಷಗಳು.",
+					"ml": f"രোগിയുടെ പ്രായം {patient_age} വയസ്സാണ്.",
+					"pa": f"ਮਰੀਜ਼ ਦੀ ਉਮਰ {patient_age} ਸਾਲ ਹੈ।",
+					"or": f"ରୋଗୀଙ୍କ ବୟସ {patient_age} ବର୍ଷ |",
+					"as": f"ৰোগীজনৰ বয়স {patient_age} বছৰ।"
+				}
+				answer_parts.append(local_ages.get(req.language, local_ages["en"]))
 			else:
-				answer_parts.append("No active prescriptions found for this history.")
-		elif any(w in query_lower for w in ["report", "summary", "synthes"]):
-			if reports:
-				answer_parts.append(f"Clinical report summary: {reports[0][:200]}...")
+				local_no_age = {
+					"en": "The patient's age is not recorded in the clinical summary.",
+					"hi": "नैदानिक ​​​​सारांश में मरीज की उम्र दर्ज नहीं है।",
+					"mr": "क्लिनिकल समरीमध्ये रुग्णाचे वय नोंदवलेले नाही.",
+					"bn": "ক্লিনিকাল সারাংশে রোগীর বয়স রেকর্ড করা নেই।",
+					"te": "క్లినికల్ సమ్మరీలో రోగి వయస్సు నమోదు చేయబడలేదు.",
+					"ta": "மருத்துவ சுருக்கத்தில் நோயாளியின் வயது பதிவு செய்யப்படவில்லை.",
+					"ur": "کلینیکل خلاصہ میں مریض کی عمر درج نہیں ہے۔",
+					"gu": "ક્લિનિકલ સારાંશમાં દર્દીની ઉંમર નોંધાયેલી નથી.",
+					"kn": "ಕ್ಲಿನಿಕಲ್ ಸಾರಾಂಶದಲ್ಲಿ ರೋಗಿಯ ವಯಸ್ಸನ್ನು ದಾಖಲಿಸಲಾಗಿಲ್ಲ.",
+					"ml": "ക്ലിനിക്കൽ സംഗ്രഹത്തിൽ രോഗിയുടെ പ്രായം രേഖപ്പെടുത്തിയിട്ടില്ല.",
+					"pa": "ਕਲੀਨਿਕਲ ਸੰਖੇਪ ਵਿੱਚ ਮਰੀਜ਼ ਦੀ ਉਮਰ ਦਰਜ ਨਹੀਂ ਹੈ।",
+					"or": "କ୍ଲିନିକାଲ୍ ସାରାଂଶରେ ରୋଗୀଙ୍କ ବୟସ ରେକର୍ਡ ହୋଇନାହିଁ |",
+					"as": "ক্লিনিকেন সাৰাংশত ৰোগীজনৰ বয়স লিপিবদ্ধ কৰা হোৱা নাই।"
+				}
+				answer_parts.append(local_no_age.get(req.language, local_no_age["en"]))
+		elif is_requesting_name:
+			if patient_name:
+				local_names = {
+					"en": f"The patient's name is {patient_name}.",
+					"hi": f"मरीज का नाम {patient_name} है।",
+					"mr": f"रुग्णाचे नाव {patient_name} आहे.",
+					"bn": f"রোগীর নাম {patient_name}।",
+					"te": f"రోగి పేరు {patient_name}.",
+					"ta": f"நோயாளியின் பெயர் {patient_name}.",
+					"ur": f"مریض کا نام {patient_name} ہے۔",
+					"gu": f"દર્દીનું નામ {patient_name} છે.",
+					"kn": f"ರೋಗಿಯ ಹೆಸರು {patient_name}.",
+					"ml": f"ರೋಗിയുടെ പേര് {patient_name} എന്നാണ്.",
+					"pa": f"ਮਰੀਜ਼ ਦਾ ਨਾਂ {patient_name} ਹੈ।",
+					"or": f"ರୋਗୀଙ୍କ ନାମ {patient_name} |",
+					"as": f"ৰোগীজনৰ নাম {patient_name}।"
+				}
+				answer_parts.append(local_names.get(req.language, local_names["en"]))
 			else:
-				answer_parts.append("No clinical summary report is currently compiled.")
-		else:
+				local_no_name = {
+					"en": "The patient's name is not specified.",
+					"hi": "मरीज का नाम निर्दिष्ट नहीं है।",
+					"mr": "रुग्णाचे नाव निर्दिष्ट केलेले नाही.",
+					"bn": "রোগীর নাম নির্দিষ্ট করা নেই।",
+					"te": "రోగి పేరు పేర్కొనబడలేదు.",
+					"ta": "நோயாளியின் பெயர் குறிப்பிடப்படவில்லை.",
+					"ur": "مریض کا نام درج نہیں ہے۔",
+					"gu": "દર્દીનું નામ દર્શાવેલ નથી.",
+					"kn": "ರೋಗಿಯ ಹೆಸರನ್ನು ಉಲ್ಲೇಖಿಸಿಲ್ಲ.",
+					"ml": "ರೋಗിയുടെ പേര് വ്യക്തമാക്കിയിട്ടില്ല.",
+					"pa": "ਮਰੀਜ਼ ਦਾ ਨਾਂ ਨਿਰਧਾਰਤ ਨਹੀਂ ਹੈ।",
+					"or": "ରୋਗୀଙ୍କ ନାମ ନିର୍ଦ्ଦିଷ୍ଟ କରାଯାଇନାହିଁ |",
+					"as": "ৰোগীজনৰ নাম উল্লেখ কৰা হোৱা নাই।"
+				}
+				answer_parts.append(local_no_name.get(req.language, local_no_name["en"]))
+		
+		# Other fallback classifications
+		is_requesting_symptoms = any(w in query_lower for w in ["symptom", "fever", "cough", "pain", "problem", "ill", "sick", "बुखार", "खांसी", "दर्द", "तकलीफ", "परेशानी", "लक्षण", "शिकायत", "सीने में दर्द"])
+		is_requesting_meds = any(w in query_lower for w in ["medicine", "prescribe", "drug", "treatment", "pill", "tablet", "दवा", "इलाज", "गोली", "दवाई", "औषध"])
+		is_requesting_report = any(w in query_lower for w in ["report", "summary", "synthes", "रिपोर्ट", "सारांश", "समरी"])
+
+		if not answer_parts:
+			if is_requesting_symptoms:
+				if symptoms:
+					msg = {
+						"en": f"Recorded symptoms: {', '.join(set(symptoms))}.",
+						"hi": f"दर्ज किए गए लक्षण: {', '.join(set(symptoms))}।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+				if transcripts:
+					msg = {
+						"en": f"Timeline logs: \"{'; '.join(set(transcripts[:3]))}\".",
+						"hi": f"टाइमलाइन लॉग: \"{'; '.join(set(transcripts[:3]))}\"।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+				if not symptoms and not transcripts:
+					msg = {
+						"en": "No active symptoms or logs found in the pre-screening context.",
+						"hi": "प्री-स्क्रीनिंग संदर्भ में कोई सक्रिय लक्षण या लॉग नहीं मिले।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+			elif is_requesting_meds:
+				if prescriptions:
+					msg = {
+						"en": f"Prescribed medications: {', '.join(set(prescriptions))}.",
+						"hi": f"निर्धारित दवाएं: {', '.join(set(prescriptions))}।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+				else:
+					msg = {
+						"en": "No active prescriptions found for this history.",
+						"hi": "इस इतिहास के लिए कोई सक्रिय नुस्खे नहीं मिले।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+			elif is_requesting_report:
+				if reports:
+					msg = {
+						"en": f"Clinical report summary: {reports[0][:200]}...",
+						"hi": f"नैदानिक ​​रिपोर्ट सारांश: {reports[0][:200]}..."
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+				else:
+					msg = {
+						"en": "No clinical summary report is currently compiled.",
+						"hi": "वर्तमान में कोई नैदानिक ​​सारांश रिपोर्ट संकलित नहीं है।"
+					}
+					answer_parts.append(msg.get(req.language, msg["en"]))
+
+		if not answer_parts:
 			# Default overview summary
 			overview = []
 			if symptoms:
@@ -476,13 +626,19 @@ async def generate_assistant_response(req: GenerateAssistantReq):
 				overview.append(f"Recent notes: \"{transcripts[0]}\"")
 				
 			if overview:
-				answer_parts.append("Context records summary: " + " | ".join(overview) + ".")
+				if req.language == "hi":
+					answer_parts.append("संदर्भ रिकॉर्ड सारांश: " + " | ".join(overview) + "।")
+				else:
+					answer_parts.append("Context records summary: " + " | ".join(overview) + ".")
 			else:
-				answer_parts.append("I couldn't locate specific details matching your query in this history's pre-screening records.")
+				answer_parts.append(_LOCALIZED_FALLBACKS.get(req.language, _LOCALIZED_FALLBACKS["en"]))
 
 		answer_text = " ".join(answer_parts)
 		if open_id:
-			answer_text += " I am displaying the requested medical record attachment for you now."
+			if req.language == "hi":
+				answer_text += " मैं आपके लिए अनुरोधित चिकित्सा रिकॉर्ड अनुलग्नक प्रदर्शित कर रहा हूँ।"
+			else:
+				answer_text += " I am displaying the requested medical record attachment for you now."
 			
 		return {
 			"answer": answer_text,

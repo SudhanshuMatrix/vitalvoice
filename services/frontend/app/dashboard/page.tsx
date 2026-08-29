@@ -2258,7 +2258,7 @@ export default function DoctorDashboard() {
 													value={assistantQuery}
 													onChange={(e) => setAssistantQuery(e.target.value)}
 													placeholder={`Ask ${ASSISTANT_NAME} (e.g. "What happened with the fever?", "Show me chest X-ray")...`}
-													className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-2 text-xs bg-white focus:outline-none"
+													className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-2 text-xs bg-white focus:outline-none min-w-0"
 												/>
 											)}
 
@@ -2267,7 +2267,7 @@ export default function DoctorDashboard() {
 												onClick={isRecording ? stopRecording : startRecording}
 												disabled={assistantStatus === "transcribing" || assistantStatus === "querying"}
 												className={cn(
-													"p-2 rounded-lg transition-colors",
+													"p-2 rounded-lg transition-colors shrink-0",
 													isRecording ? "bg-red-500 hover:bg-red-600 text-white" : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200",
 													(assistantStatus === "transcribing" || assistantStatus === "querying") && "opacity-50 cursor-not-allowed"
 												)}
@@ -2284,7 +2284,7 @@ export default function DoctorDashboard() {
 
 											<button
 												type="submit"
-												className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+												className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 shrink-0"
 												disabled={isRecording || assistantStatus === "transcribing" || assistantStatus === "querying" || !assistantQuery.trim()}
 											>
 												Send

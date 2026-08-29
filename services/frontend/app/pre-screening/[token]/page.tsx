@@ -859,7 +859,7 @@ export default function PatientPreScreening() {
 
 			{/* Main Screen */}
 			<div className={cn(
-				"flex-1 flex items-center justify-center p-6 relative z-10 w-full mx-auto",
+				"flex-1 flex items-center justify-center p-4 sm:p-6 relative z-10 w-full mx-auto",
 				(historyDetails && activeTab === "dashboard") ? "max-w-6xl" : "max-w-2xl"
 			)}>
 				{!started ? (
@@ -1156,21 +1156,21 @@ export default function PatientPreScreening() {
 					<div className="w-full flex flex-col gap-6 items-center">
 						{/* Left Column: Voice Assistant */}
 						<div className="w-full max-w-2xl flex flex-col gap-6">
-							<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm w-full flex flex-col gap-6">
+							<div className="bg-white border border-neutral-200/80 rounded-2xl p-4 sm:p-6 shadow-sm w-full flex flex-col gap-6">
 								{/* Assistant Box */}
 								<div className="bg-neutral-50 rounded-xl p-4 min-h-24 flex items-start gap-3">
 									<span className="relative flex h-2 w-2 mt-1">
 										<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
 										<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
 									</span>
-									<div className="flex-1">
-										<div className="flex items-center justify-between mb-1.5">
-											<div className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest">
+									<div className="flex-1 min-w-0">
+										<div className="flex items-center justify-between gap-2 mb-1.5 min-w-0">
+											<div className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest truncate min-w-0">
 												{ASSISTANT_NAME}
 											</div>
 											<button
 												onClick={() => setVoiceEnabled(!voiceEnabled)}
-												className="text-[9px] font-bold text-neutral-500 hover:text-neutral-900 transition-colors px-2 py-0.5 bg-neutral-200/50 hover:bg-neutral-200 rounded-md flex items-center gap-1"
+												className="text-[9px] font-bold text-neutral-500 hover:text-neutral-900 transition-colors px-2 py-0.5 bg-neutral-200/50 hover:bg-neutral-200 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap"
 											>
 												{voiceEnabled ? "🔊 Voice On" : "🔇 Voice Off"}
 											</button>
@@ -1252,7 +1252,7 @@ export default function PatientPreScreening() {
 										value={patientAnswerText}
 										onChange={(e) => setPatientAnswerText(e.target.value)}
 										placeholder="Or type your response..."
-										className="flex-1 h-9 rounded-lg border border-neutral-200 px-3.5 text-xs focus:border-neutral-900 focus:outline-none bg-white"
+										className="flex-1 h-9 rounded-lg border border-neutral-200 px-3.5 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-0"
 										disabled={isProcessing}
 									/>
 									<button

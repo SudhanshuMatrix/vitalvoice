@@ -1492,6 +1492,26 @@ func HandleAssistantQuery(w http.ResponseWriter, r *http.Request, historyID stri
 		}
 	}
 
+	// Always pull and append the clinical report if it exists
+	var reportContent string
+	errReport := DB.QueryRow("SELECT content FROM reports WHERE health_history_id = $1", historyID).Scan(&reportContent)
+	if errReport == nil {
+		contextRecords = append(contextRecords, map[string]interface{}{
+			"source":  "clinical_report",
+			"content": reportContent,
+		})
+	}
+
+	// Always pull and append demographics/patient name
+	var patientName string
+	_ = DB.QueryRow("SELECT patient_name FROM histories WHERE id = $1", historyID).Scan(&patientName)
+	if patientName != "" {
+		contextRecords = append(contextRecords, map[string]interface{}{
+			"source":       "patient_demographics",
+			"patient_name": patientName,
+		})
+	}
+
 	// 6. Post query and context to Python LLM service for response generation
 	genPayload, _ := json.Marshal(map[string]interface{}{
 		"query":           req.Query,
