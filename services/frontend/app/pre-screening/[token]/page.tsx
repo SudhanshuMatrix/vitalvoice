@@ -860,7 +860,7 @@ export default function PatientPreScreening() {
 			{/* Main Screen */}
 			<div className={cn(
 				"flex-1 flex items-center justify-center p-6 relative z-10 w-full mx-auto",
-				(historyDetails && (activeTab === "dashboard" || started)) ? "max-w-6xl" : "max-w-2xl"
+				(historyDetails && activeTab === "dashboard") ? "max-w-6xl" : "max-w-2xl"
 			)}>
 				{!started ? (
 					/* Intro Screen */
@@ -1152,13 +1152,10 @@ export default function PatientPreScreening() {
 						</div>
 					</div>
 				) : (
-					/* Interview / Profile Grid */
-					<div className={cn(
-						"w-full grid gap-6 items-start",
-						historyDetails ? "grid-cols-1 md:grid-cols-3" : "grid-cols-1"
-					)}>
+					/* Interview View (Single Column, Narrow Layout) */
+					<div className="w-full flex flex-col gap-6 items-center">
 						{/* Left Column: Voice Assistant */}
-						<div className={cn("flex flex-col gap-6", historyDetails ? "md:col-span-2" : "")}>
+						<div className="w-full max-w-2xl flex flex-col gap-6">
 							<div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm w-full flex flex-col gap-6">
 								{/* Assistant Box */}
 								<div className="bg-neutral-50 rounded-xl p-4 min-h-24 flex items-start gap-3">
@@ -1353,8 +1350,8 @@ export default function PatientPreScreening() {
 									</form>
 								)}
 
-								{/* File upload */}
-								{historyId && (
+								{/* File upload (Only for new patients, existing patients use the dashboard tab to upload files) */}
+								{historyId && !isExistingHistory && (
 									<div className="border-t border-neutral-100 pt-4 space-y-3 text-left">
 										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
 											Upload X-Rays, CT Scans & Diagnostic Reports
@@ -1463,207 +1460,6 @@ export default function PatientPreScreening() {
 								)}
 							</div>
 						</div>
-
-						{/* Right Column: Patient Profile & Biomarkers */}
-						{historyDetails && (
-							<div className="flex flex-col gap-6">
-								{/* Pending Access Requests */}
-								{accessRequests.length > 0 && (
-									<div className="flex flex-col gap-3">
-										{accessRequests.map((req) => (
-											<div key={req.id} className="bg-amber-50/20 border border-amber-200 rounded-2xl p-5 shadow-sm text-left">
-												<h3 className="text-xs font-bold uppercase tracking-wider text-amber-600 mb-2 flex items-center gap-1.5">
-													<span className="relative flex h-2 w-2">
-														<span className="absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-60 tv-pulse-dot" />
-														<span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" />
-													</span>
-													{t.consentHeader || "Access Request"}
-												</h3>
-												<p className="text-xs text-neutral-600 leading-relaxed mb-4">
-													<strong>{req.doctor_name || "Doctor"}</strong> {t.consentDesc || "wants to view your checkup history."}
-												</p>
-												<div className="flex gap-2">
-													<button
-														type="button"
-														onClick={() => handleConsentResponse(req.id, true)}
-														className="flex-1 rounded-lg bg-neutral-950 text-white py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 transition-colors"
-													>
-														{t.accept || "Grant Access"}
-													</button>
-													<button
-														type="button"
-														onClick={() => handleConsentResponse(req.id, false)}
-														className="flex-1 rounded-lg border border-neutral-200 bg-white text-neutral-600 py-2 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors"
-													>
-														{t.decline || "Decline"}
-													</button>
-												</div>
-											</div>
-										))}
-									</div>
-								)}
-
-								{/* Patient Summary Header */}
-								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
-									<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4">
-										Patient Health Profile
-									</h3>
-									<div className="space-y-3">
-										<div>
-											<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Patient Name</div>
-											<div className="text-base font-bold text-neutral-900 mt-0.5">{historyDetails.patient_name || "Ravish Kumar"}</div>
-										</div>
-										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-											<span className="text-xs text-neutral-500 font-medium">Status</span>
-											<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
-												Authorized
-											</span>
-										</div>
-										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-											<span className="text-xs text-neutral-500 font-medium">Topic</span>
-											<span className="text-[10px] font-bold text-neutral-700">
-												{historyDetails.condition_category || "Checking Symptoms"}
-											</span>
-										</div>
-										<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-											<span className="text-xs text-neutral-500 font-medium">Updated</span>
-											<span className="text-[10px] text-neutral-400 font-mono">
-												{new Date(historyDetails.last_update).toLocaleString("en-US", {
-													month: "numeric",
-													day: "numeric",
-													year: "numeric",
-													hour: "numeric",
-													minute: "2-digit",
-													hour12: true,
-												})}
-											</span>
-										</div>
-									</div>
-								</div>
-
-								{/* Vocal Signals Observations */}
-								{historyDetails.timeline && historyDetails.timeline.length > 0 && historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal && (
-									(() => {
-										const signal = historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal;
-										return (
-											<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
-												<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-													Vocal Signals Observations
-												</h3>
-												<div className="grid grid-cols-3 gap-2 text-center">
-													<div className={cn(
-														"p-2 border rounded-lg",
-														signal.arousal > 0.6 ? "bg-red-50/60 border-red-200 text-red-700" :
-														signal.arousal < 0.4 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
-														"bg-amber-50/60 border-amber-200 text-amber-700"
-													)}>
-														<div className="text-[8px] font-mono uppercase opacity-70">Arousal</div>
-														<div className="text-[10px] font-black mt-0.5">
-															{signal.arousal > 0.6 ? "HIGH" : signal.arousal < 0.4 ? "LOW" : "MEDIUM"}
-														</div>
-													</div>
-													<div className={cn(
-														"p-2 border rounded-lg",
-														signal.valence < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
-														signal.valence > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
-														"bg-amber-50/60 border-amber-200 text-amber-700"
-													)}>
-														<div className="text-[8px] font-mono uppercase opacity-70">Valence</div>
-														<div className="text-[10px] font-black mt-0.5">
-															{signal.valence > 0.6 ? "HIGH" : signal.valence < 0.4 ? "LOW" : "MEDIUM"}
-														</div>
-													</div>
-													<div className={cn(
-														"p-2 border rounded-lg",
-														signal.dominance < 0.4 ? "bg-red-50/60 border-red-200 text-red-700" :
-														signal.dominance > 0.6 ? "bg-emerald-50/60 border-emerald-200 text-emerald-700" :
-														"bg-amber-50/60 border-amber-200 text-amber-700"
-													)}>
-														<div className="text-[8px] font-mono uppercase opacity-70">Dominance</div>
-														<div className="text-[10px] font-black mt-0.5">
-															{signal.dominance > 0.6 ? "HIGH" : signal.dominance < 0.4 ? "LOW" : "MEDIUM"}
-														</div>
-													</div>
-												</div>
-
-												<div className="space-y-2.5 text-xs">
-													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
-														<span className="text-neutral-400">RMS Vocal Energy</span>
-														<span className={cn(
-															"font-bold px-2 py-0.5 rounded-full text-[10px]",
-															signal.energy > 0.15 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
-														)}>
-															{signal.energy > 0.15 ? "HIGH" : "LOW"}
-														</span>
-													</div>
-													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
-														<span className="text-neutral-400">Pitch Variation</span>
-														<span className="font-bold text-neutral-700">{signal.pitch.toFixed(0)} Hz</span>
-													</div>
-													<div className="flex justify-between items-center border-b border-neutral-50 pb-2">
-														<span className="text-neutral-400">Speaking Rate</span>
-														<span className={cn(
-															"font-bold px-2 py-0.5 rounded-full text-[10px]",
-															signal.speaking_rate > 150 ? "text-amber-700 bg-amber-50" :
-															signal.speaking_rate < 80 ? "text-red-700 bg-red-50" :
-															"text-emerald-700 bg-emerald-50"
-														)}>
-															{signal.speaking_rate > 150 ? "FAST" : signal.speaking_rate < 80 ? "SLOW" : "NORMAL"}
-														</span>
-													</div>
-													<div className="flex justify-between items-center">
-														<span className="text-neutral-400">Pause Frequency</span>
-														<span className={cn(
-															"font-bold px-2 py-0.5 rounded-full text-[10px]",
-															signal.pause_ratio > 0.3 ? "text-red-700 bg-red-50" : "text-emerald-700 bg-emerald-50"
-														)}>
-															{signal.pause_ratio > 0.3 ? "HIGH" : "NORMAL"}
-														</span>
-													</div>
-												</div>
-											</div>
-										);
-									})()
-								)}
-
-								{/* Active Prescriptions */}
-								{flatPrescriptions.length > 0 && (
-									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-left">
-										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
-											Prescribed Medications
-										</h3>
-										<div className="space-y-3">
-											{flatPrescriptions.map((presc: any, idx: number) => (
-												<div key={presc.id || idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
-													<div className="font-bold text-neutral-800">{presc.medicine_name}</div>
-													{presc.generic_name && (
-														<div className="text-[10px] text-neutral-400 mt-0.5">{presc.generic_name}</div>
-													)}
-													<div className="text-[10px] text-neutral-500 mt-1 font-mono">
-														{presc.dose} · {presc.frequency} · {presc.duration} ({presc.timing_instruction})
-													</div>
-													{presc.notes && (
-														<div className="text-[9px] text-neutral-400 mt-1.5 italic">
-															Note: {presc.notes}
-														</div>
-													)}
-												</div>
-											))}
-										</div>
-									</div>
-								)}
-
-								{/* Clinical Summary */}
-								{historyDetails.report && (
-									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-xs leading-relaxed text-left">
-										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3">
-											Clinical Summary
-										</h3>
-										<p className="text-neutral-600 font-mono whitespace-pre-wrap">{historyDetails.report}</p>
-									</div>
-								)}
-							</div>
-						)}
 					</div>
 				)}
 			</div>

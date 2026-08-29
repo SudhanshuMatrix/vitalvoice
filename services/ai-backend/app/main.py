@@ -219,35 +219,53 @@ async def patient_interview(
 		audio_bytes = await audio.read()
 		if len(audio_bytes) == 0:
 			raise HTTPException(status_code=400, detail="Empty audio file")
+	except Exception as e:
+		if isinstance(e, HTTPException):
+			raise e
+		logger.exception("Failed to read audio file")
+		raise HTTPException(status_code=500, detail=f"Failed to read audio file: {str(e)}")
 
-		# 1. Transcribe Whisper (Groq)
+	# 1. Transcribe Whisper (Groq)
+	try:
 		transcript = groq_client.transcribe_audio(audio_bytes, filename=audio.filename, language=language)
-		
-		# Parse chat history
+	except Exception as e:
+		logger.exception("Groq Whisper transcription failed")
+		raise HTTPException(status_code=500, detail=f"Groq Whisper transcription failed: {str(e)}")
+	
+	# Parse chat history
+	try:
 		import json
 		messages = json.loads(chat_history)
 		# Append patient message
 		messages.append({"role": "user", "content": transcript})
+	except Exception as e:
+		logger.exception("Failed to parse chat history")
+		raise HTTPException(status_code=500, detail=f"Failed to parse chat history: {str(e)}")
 
-		# 2. Get Next Question
+	# 2. Get Next Question
+	try:
 		next_question = nvidia_client.generate_next_question(messages, language=language)
+	except Exception as e:
+		logger.exception("Question generation failed")
+		raise HTTPException(status_code=500, detail=f"Question generation failed: {str(e)}")
 
-		# Save user message to Go
-		go_msg_url = settings.go_backend_url + f"/api/histories/{history_id}/messages"
+	# Save user message to Go
+	go_msg_url = settings.go_backend_url + f"/api/histories/{history_id}/messages"
+	try:
 		async with httpx.AsyncClient() as client:
 			await client.post(go_msg_url, json={"role": "user", "content": transcript})
 			await client.post(go_msg_url, json={"role": "assistant", "content": next_question})
-
-		# 3. Fire-and-forget background audio analysis
-		bg_tasks.add_task(run_async_voice_analysis, history_id, transcript, audio_bytes)
-
-		return {
-			"transcript": transcript,
-			"next_question": next_question
-		}
 	except Exception as e:
-		logger.error("Interview route error: %v", e)
-		raise HTTPException(status_code=500, detail=str(e))
+		logger.exception("Posting messages to Go backend failed")
+		raise HTTPException(status_code=500, detail=f"Posting messages to Go backend failed (URL: {go_msg_url}): {str(e)}")
+
+	# 3. Fire-and-forget background audio analysis
+	bg_tasks.add_task(run_async_voice_analysis, history_id, transcript, audio_bytes)
+
+	return {
+		"transcript": transcript,
+		"next_question": next_question
+	}
 
 # 3. Sparse Video Frame Analysis
 @app.post("/api/pre-screening/{history_id}/video-frame")
