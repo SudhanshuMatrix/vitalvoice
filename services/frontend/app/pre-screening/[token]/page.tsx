@@ -431,11 +431,18 @@ export default function PatientPreScreening() {
 
 	const [historyDetails, setHistoryDetails] = useState<any>(null);
 	const [loadingDetails, setLoadingDetails] = useState(false);
+	const hasInitializedInputs = useRef(false);
 
 	useEffect(() => {
-		if (historyDetails) {
-			setPatientNameInput(historyDetails.patient_name || "");
+		if (historyDetails && !hasInitializedInputs.current) {
+			const name = historyDetails.patient_name || "";
+			if (name && !name.startsWith("Patient ")) {
+				setPatientNameInput(name);
+			} else {
+				setPatientNameInput("");
+			}
 			setAadhaarInput(historyDetails.aadhaar_id || "");
+			hasInitializedInputs.current = true;
 		}
 	}, [historyDetails]);
 
@@ -575,7 +582,8 @@ export default function PatientPreScreening() {
 					body: JSON.stringify({
 						doctor_id: doctorID || "",
 						condition_category: "Checking Symptoms", // Will be updated by FastAPI symptom extractor
-						patient_name: "Patient " + new Date().toLocaleDateString(),
+						patient_name: patientNameInput.trim() || ("Patient " + new Date().toLocaleDateString()),
+						aadhaar_id: aadhaarInput.trim() || "",
 					}),
 				});
 

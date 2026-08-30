@@ -6,7 +6,7 @@ from app.config import settings
 logger = logging.getLogger("truevoice.nvidia")
 
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
-NVIDIA_MODEL = "meta/llama-3.1-70b-instruct"
+NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct"
 
 _LANGUAGE_MAP = {
     "en": "English",
@@ -350,7 +350,7 @@ def _summarize_history_groq_fallback(events_text: str, previous_summary: str = N
             user_content = f"Here is the history to summarize:\n{events_text}"
 
         resp = groq._client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
+            model="openai/gpt-oss-120b",
             messages=[
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_content}

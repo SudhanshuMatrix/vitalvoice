@@ -246,7 +246,7 @@ Your goal is not to ask the maximum number of questions. Your goal is to ask the
 
 		try:
 			resp = self._client.chat.completions.create(
-				model="llama-3.3-70b-versatile",
+				model="openai/gpt-oss-120b",
 				messages=messages,
 				temperature=0.4,
 				max_tokens=150
@@ -272,7 +272,7 @@ Your goal is not to ask the maximum number of questions. Your goal is to ask the
 
 		try:
 			resp = self._client.chat.completions.create(
-				model="llama-3.1-8b-instant", # Fast model for extraction
+				model="openai/gpt-oss-20b", # Fast active model for extraction
 				messages=[
 					{"role": "system", "content": system_prompt},
 					{"role": "user", "content": f"Transcript:\n{full_transcript}"}
@@ -310,7 +310,7 @@ Your goal is not to ask the maximum number of questions. Your goal is to ask the
 
 		try:
 			resp = self._client.chat.completions.create(
-				model="llama-3.3-70b-versatile",
+				model="openai/gpt-oss-120b",
 				messages=[
 					{"role": "system", "content": system_prompt},
 					{"role": "user", "content": user_content}

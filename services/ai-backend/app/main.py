@@ -137,7 +137,7 @@ async def rephrase_profile(req: RephraseProfileReq):
 	)
 	try:
 		resp = groq_client._client.chat.completions.create(
-			model="llama-3.3-70b-versatile",
+			model="openai/gpt-oss-120b",
 			messages=[
 				{"role": "system", "content": "You are a professional medical writer. Keep it to 2-3 sentences max. Plain text only, no markdown."},
 				{"role": "user", "content": prompt}
@@ -378,7 +378,7 @@ async def generate_assistant_response(req: GenerateAssistantReq):
 	
 	try:
 		resp = groq_client._client.chat.completions.create(
-			model="llama-3.3-70b-versatile",
+			model="openai/gpt-oss-120b",
 			messages=[
 				{"role": "system", "content": system_prompt},
 				{"role": "user", "content": req.query}
@@ -729,7 +729,7 @@ async def summarize_patient_history(history_id: str, req: SummaryRequest):
 				user_content = f"Here is the history to summarize:\n{events_text}"
 
 			resp = groq_client._client.chat.completions.create(
-				model="llama-3.3-70b-versatile",
+				model="openai/gpt-oss-120b",
 				messages=[
 					{"role": "system", "content": system_prompt},
 					{"role": "user", "content": user_content}
