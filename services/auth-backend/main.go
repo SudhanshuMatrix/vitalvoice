@@ -162,7 +162,10 @@ func main() {
 
 	// Attachments
 	mux.HandleFunc("/api/attachments/upload", UploadAttachment)
-	mux.HandleFunc("/api/attachments/", GetAttachmentFile)
+	mux.HandleFunc("/api/attachments/", func(w http.ResponseWriter, r *http.Request) {
+		rWithAuth := tryParseAuth(r)
+		GetAttachmentFile(w, rWithAuth)
+	})
 
 	// WebSocket routes
 	mux.HandleFunc("/ws/dashboard/", ServeDashboardWS)
@@ -266,17 +269,23 @@ func recoveryHandler(next http.Handler) http.Handler {
 	})
 }
 
-// tryParseAuth helper parses JWT if present in header, without failing
+// tryParseAuth helper parses JWT if present in header or query parameter, without failing
 func tryParseAuth(r *http.Request) *http.Request {
+	var tokenStr string
 	authHeader := r.Header.Get("Authorization")
-	if authHeader == "" {
+	if authHeader != "" {
+		parts := strings.Split(authHeader, " ")
+		if len(parts) == 2 && strings.ToLower(parts[0]) == "bearer" {
+			tokenStr = parts[1]
+		}
+	}
+	if tokenStr == "" {
+		tokenStr = r.URL.Query().Get("token")
+	}
+	if tokenStr == "" {
 		return r
 	}
-	parts := strings.Split(authHeader, " ")
-	if len(parts) != 2 || strings.ToLower(parts[0]) != "bearer" {
-		return r
-	}
-	claims, err := ValidateToken(parts[1])
+	claims, err := ValidateToken(tokenStr)
 	if err != nil {
 		return r
 	}

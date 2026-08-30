@@ -197,6 +197,9 @@ export default function DoctorDashboard() {
 
 	// Attachment previewer
 	const [previewAttachmentId, setPreviewAttachmentId] = useState<string | null>(null);
+	const previewAttachment = selectedHistory?.attachments?.find((a: any) => a.id === previewAttachmentId);
+	const isPdf = previewAttachment?.mime_type === "application/pdf" || 
+	              previewAttachment?.original_name?.toLowerCase().endsWith(".pdf");
 
 	// WebRTC consultation streams
 	const [videoCallActive, setVideoCallActive] = useState(false);
@@ -2247,15 +2250,33 @@ export default function DoctorDashboard() {
 																	</svg>
 																	{msg.attachmentName || "Attached Image"}
 																</div>
-																<img
-																	src={`${BACKEND_HTTP}/api/attachments/${msg.attachmentId}`}
-																	alt={msg.attachmentName || "Attachment"}
-																	className="rounded-lg max-h-[160px] object-cover border border-neutral-100 cursor-pointer hover:opacity-90 transition-opacity"
-																	onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
-																	onError={(e) => {
-																		(e.target as HTMLElement).style.display = 'none';
-																	}}
-																/>
+																{msg.attachmentName?.toLowerCase().endsWith(".pdf") ? (
+																	<div 
+																		className="flex flex-col items-center justify-center p-4 bg-neutral-50 rounded-lg border border-dashed border-neutral-200 cursor-pointer hover:bg-neutral-100 transition-colors"
+																		onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
+																	>
+																		<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-red-500 mb-1">
+																			<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+																			<polyline points="14 2 14 8 20 8" />
+																			<line x1="16" y1="13" x2="8" y2="13" />
+																			<line x1="16" y1="17" x2="8" y2="17" />
+																			<polyline points="10 9 9 9 8 9" />
+																		</svg>
+																		<span className="text-[10px] text-neutral-500 font-medium truncate max-w-full">
+																			PDF Document
+																		</span>
+																	</div>
+																) : (
+																	<img
+																		src={`${BACKEND_HTTP}/api/attachments/${msg.attachmentId}?token=${token}`}
+																		alt={msg.attachmentName || "Attachment"}
+																		className="rounded-lg max-h-[160px] object-cover border border-neutral-100 cursor-pointer hover:opacity-90 transition-opacity"
+																		onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
+																		onError={(e) => {
+																			(e.target as HTMLElement).style.display = 'none';
+																		}}
+																	/>
+																)}
 																<button
 																	type="button"
 																	onClick={() => setPreviewAttachmentId(msg.attachmentId || null)}
@@ -2376,35 +2397,45 @@ export default function DoctorDashboard() {
 							</button>
 						</div>
 						<div className="flex-1 overflow-auto bg-neutral-100 flex items-center justify-center p-4 min-h-[300px]">
-							<img
-								src={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}`}
-								alt="Medical record preview"
-								className="max-w-full max-h-[70vh] object-contain shadow"
-								onError={(e) => {
-									// Fallback display if not image
-									(e.target as HTMLElement).style.display = "none";
-									const label = document.getElementById("att-preview-fail");
-									if (label) label.style.display = "block";
-								}}
-							/>
-							<div id="att-preview-fail" style={{ display: "none" }} className="text-center p-8 text-neutral-400">
-								<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto mb-2">
-									<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-									<polyline points="14 2 14 8 20 8" />
-									<line x1="16" y1="13" x2="8" y2="13" />
-									<line x1="16" y1="17" x2="8" y2="17" />
-									<polyline points="10 9 9 9 8 9" />
-								</svg>
-								<span className="text-xs font-semibold block text-neutral-500">Document File Preview Unloadable</span>
-								<a
-									href={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}`}
-									target="_blank"
-									rel="noreferrer"
-									className="text-xs font-bold text-orange-500 hover:underline mt-2 inline-block"
-								>
-									Download File Instead
-								</a>
-							</div>
+							{isPdf ? (
+								<iframe
+									src={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}?token=${token}`}
+									className="w-full h-[70vh] border-0 rounded shadow bg-white"
+									title="PDF medical record preview"
+								/>
+							) : (
+								<>
+									<img
+										src={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}?token=${token}`}
+										alt="Medical record preview"
+										className="max-w-full max-h-[70vh] object-contain shadow"
+										onError={(e) => {
+											// Fallback display if not image
+											(e.target as HTMLElement).style.display = "none";
+											const label = document.getElementById("att-preview-fail");
+											if (label) label.style.display = "block";
+										}}
+									/>
+									<div id="att-preview-fail" style={{ display: "none" }} className="text-center p-8 text-neutral-400">
+										<svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="mx-auto mb-2">
+											<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+											<polyline points="14 2 14 8 20 8" />
+											<line x1="16" y1="13" x2="8" y2="13" />
+											<line x1="16" y1="17" x2="8" y2="17" />
+											<polyline points="10 9 9 9 8 9" />
+										</svg>
+										<span className="text-xs font-semibold block text-neutral-500">Document File Preview Unloadable</span>
+										<a
+											href={`${BACKEND_HTTP}/api/attachments/${previewAttachmentId}?token=${token}`}
+											target="_blank"
+											rel="noreferrer"
+											className="text-xs font-bold text-orange-500 hover:underline mt-2 inline-block"
+										>
+											Download File Instead
+										</a>
+									</div>
+								</>
+							)}
 						</div>
 					</div>
 				</div>

@@ -363,6 +363,7 @@ export default function PatientPreScreening() {
 
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 	const audioChunksRef = useRef<Blob[]>([]);
+	const isProcessingRef = useRef(false);
 
 	const t = TRANSLATIONS[language as keyof typeof TRANSLATIONS] || TRANSLATIONS["en"];
 
@@ -556,7 +557,8 @@ export default function PatientPreScreening() {
 
 	// Unified Answer Submitter
 	const submitAnswer = async (audioBlob?: Blob, textAnswer?: string) => {
-		if (isProcessing) return;
+		if (isProcessingRef.current || isProcessing) return;
+		isProcessingRef.current = true;
 		setIsProcessing(true);
 
 		let userText = textAnswer || "";
@@ -672,6 +674,7 @@ export default function PatientPreScreening() {
 				saveAnswerOffline(audioBlob, userText);
 			}
 		} finally {
+			isProcessingRef.current = false;
 			setIsProcessing(false);
 		}
 	};
