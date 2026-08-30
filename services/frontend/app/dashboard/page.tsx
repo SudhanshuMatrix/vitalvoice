@@ -330,6 +330,67 @@ export default function DoctorDashboard() {
 			if (!silent) setLoading(false);
 		}
 	};
+
+	const handleGenerateAISummary = async () => {
+		if (!token || !selectedPatientId || !selectedHistory) return;
+
+		setLoading(true);
+		try {
+			const events: any[] = [];
+			
+			// Map timeline events
+			if (selectedHistory.timeline) {
+				selectedHistory.timeline.forEach((evt: any) => {
+					events.push({
+						type: "timeline_event",
+						transcript: evt.transcript,
+						symptom: evt.symptom || undefined,
+						severity: evt.severity || undefined,
+						temperature: evt.temperature || undefined,
+					});
+				});
+			}
+
+			// Map message chat history (if any)
+			if (selectedHistory.messages) {
+				selectedHistory.messages.forEach((msg: any) => {
+					events.push({
+						type: "message",
+						role: msg.role,
+						content: msg.content,
+					});
+				});
+			}
+
+			const res = await fetch(`/api/summary/${selectedPatientId}`, {
+				method: "POST",
+				headers: {
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({ events }),
+			});
+
+			if (res.ok) {
+				const data = await res.json();
+				if (data.summary) {
+					// Update local history detail state
+					setSelectedHistory((prev: any) => ({
+						...prev,
+						report: data.summary,
+					}));
+					// Refresh patients list so it updates on left sidebar
+					fetchPatients(token);
+				}
+			} else {
+				throw new Error("Failed to generate summary report");
+			}
+		} catch (err: any) {
+			setError(err.message || "Summarization failed");
+		} finally {
+			setLoading(false);
+		}
+	};
+
 	const handleUpdatePatientProfile = async (e: React.FormEvent) => {
 		e.preventDefault();
 		if (!token || !selectedPatientId || !editPatientName.trim()) return;
@@ -1635,8 +1696,30 @@ export default function DoctorDashboard() {
 													No Summary Generated Yet
 												</h3>
 												<p className="text-xs text-neutral-400 max-w-sm mx-auto leading-relaxed mb-4">
-													This patient does not have an AI pre-consultation summary report. Generate one by finishing their consult or clicking the AI generate button in their Timeline page.
+													This patient does not have an AI pre-consultation summary report. Generate one now by clicking below.
 												</p>
+												<button
+													onClick={handleGenerateAISummary}
+													disabled={loading}
+													className="mb-4 rounded-lg bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider transition-all inline-flex items-center gap-1.5 active:scale-95 disabled:opacity-50 select-none cursor-pointer"
+												>
+													{loading ? (
+														<>
+															<svg className="animate-spin h-3.5 w-3.5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+																<circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+																<path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+															</svg>
+															<span>Generating Summary...</span>
+														</>
+													) : (
+														<>
+															<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+																<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+															</svg>
+															<span>Generate AI Summary &amp; Topic</span>
+														</>
+													)}
+												</button>
 												{(() => {
 													const patientsWithSummaries = patients.filter((p: any) => p.has_summary && p.id !== selectedPatientId);
 													if (patientsWithSummaries.length > 0) {
