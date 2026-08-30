@@ -588,7 +588,15 @@ export default function PatientPreScreening() {
 			// If it's an audio submission
 			if (audioBlob) {
 				const formData = new FormData();
-				formData.append("audio", audioBlob, "voice.wav");
+				let ext = "webm";
+				const mime = audioBlob.type.toLowerCase();
+				if (mime.includes("wav")) ext = "wav";
+				else if (mime.includes("mp4") || mime.includes("m4a")) ext = "m4a";
+				else if (mime.includes("ogg") || mime.includes("opus")) ext = "ogg";
+				else if (mime.includes("webm")) ext = "webm";
+				else if (mime.includes("aac")) ext = "aac";
+
+				formData.append("audio", audioBlob, `voice.${ext}`);
 				formData.append("language", language);
 				formData.append("chat_history", JSON.stringify(chatHistory));
 
@@ -693,7 +701,8 @@ export default function PatientPreScreening() {
 			};
 
 			mediaRecorder.onstop = () => {
-				const blob = new Blob(audioChunksRef.current, { type: "audio/wav" });
+				const mimeType = mediaRecorder.mimeType || "audio/webm";
+				const blob = new Blob(audioChunksRef.current, { type: mimeType });
 				s.getTracks().forEach((track) => track.stop());
 				submitAnswer(blob);
 			};

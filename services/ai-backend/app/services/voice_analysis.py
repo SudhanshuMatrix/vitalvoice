@@ -24,9 +24,8 @@ def analyze_audio_features(audio_data: bytes) -> dict:
 						y = librosa.resample(y, orig_sr=sr, target_sr=16000)
 						sr = 16000
 			except Exception as sf_err:
-				logger.error("[Voice Analysis] soundfile load failed: %s. Falling back to np.frombuffer.", str(sf_err))
-				y = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
-				sr = 16000
+				logger.error("[Voice Analysis] soundfile load failed: %s. Returning default features.", str(sf_err))
+				return get_default_features()
 
 		if len(y) == 0:
 			return get_default_features()
@@ -162,15 +161,15 @@ async def run_hf_audio_checkup(audio_data: bytes) -> dict:
 		try:
 			y, sr = librosa.load(io.BytesIO(audio_data), sr=16000)
 		except Exception as load_err:
-			logger.warning("[HF Audio Checkup] librosa load failed: %s, parsing raw PCM16", str(load_err))
-			y = np.frombuffer(audio_data, dtype=np.int16).astype(np.float32) / 32768.0
+			logger.warning("[HF Audio Checkup] librosa load failed: %s – returning default checkup.", str(load_err))
+			return default_checkup
 		
 		wav_io = io.BytesIO()
 		sf.write(wav_io, y, 16000, format="WAV", subtype="PCM_16")
 		wav_bytes = wav_io.getvalue()
 	except Exception as e:
 		logger.error("[HF Audio Checkup] WAV conversion failed: %s", str(e))
-		wav_bytes = audio_data
+		return default_checkup
 
 	headers = {"Authorization": f"Bearer {hf_token}"}
 

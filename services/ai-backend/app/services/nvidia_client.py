@@ -124,8 +124,8 @@ def _generate_question_groq_fallback(context_messages: list, language: str = "en
         groq = GroqClient()
         return groq.generate_next_question(context_messages, language=language)
     except Exception as e:
-        logger.error("[Groq Fallback] Question generation also failed: %s", str(e))
-        return get_fallback_question(context_messages, language)
+        logger.warning("[Groq Fallback] Question generation failed (%s) - falling back to Gemini.", str(e))
+        return _generate_question_gemini_fallback(context_messages, language)
 
 
 def summarize_history(events_text: str, previous_summary: str = None) -> str:
@@ -219,5 +219,116 @@ def _summarize_history_groq_fallback(events_text: str, previous_summary: str = N
         logger.info("[Groq Fallback] Summary generated successfully.")
         return summary
     except Exception as e:
-        logger.error("[Groq Fallback] Summarization also failed: %s", str(e))
+        logger.warning("[Groq Fallback] Summarization failed (%s) - falling back to Gemini.", str(e))
+        return _summarize_history_gemini_fallback(events_text, previous_summary)
+
+
+def _generate_question_gemini_fallback(context_messages: list, language: str = "en") -> str:
+    """Fallback question generator using Gemini's gemini-1.5-flash."""
+    import os
+    try:
+        api_key = settings.gemini_api_key.get_secret_value()
+        if not api_key or api_key == "mock-key-for-dev":
+            api_key = os.getenv("GEMINI_API_KEY", "")
+        if not api_key:
+            raise ValueError("Gemini API key is not configured")
+
+        system_prompt = (
+            "You are an empathetic, clinical AI pre-screening assistant. "
+            "Your goal is to gather a clear clinical history from the patient about their symptoms. "
+            "Ask one short, adaptive follow-up question at a time. "
+            "Do NOT use form-like or static scripts. "
+            "If the patient already mentioned a detail, do NOT ask about it again. "
+            "Crucially, once the primary symptom or disease condition is identified (e.g. fever, cough, chest pain), "
+            "tailor your questions to be highly relevant to that specific condition. "
+            "For example, if they mention fever, ask for their temperature and if they feel chills or cold. "
+            "If they mention a cough, ask if it is dry or productive. "
+            "Ask about other relevant symptoms (fever, breathing, pain) or severity. "
+            "Respond ONLY in the requested language. "
+            "The requested response language is: " + language + "."
+        )
+
+        contents = []
+        for msg in context_messages:
+            role = "user" if msg.get("role") == "user" else "model"
+            contents.append({
+                "role": role,
+                "parts": [{"text": msg.get("content", "")}]
+            })
+
+        payload = {
+            "systemInstruction": {
+                "parts": [{"text": system_prompt}]
+            },
+            "contents": contents,
+            "generationConfig": {
+                "temperature": 0.4,
+                "maxOutputTokens": 150
+            }
+        }
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.post(url, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            question = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            logger.info("[Gemini Fallback] Question generated OK (%d chars).", len(question))
+            return question
+    except Exception as e:
+        logger.error("[Gemini Fallback] Question generation failed: %s", str(e))
+        return get_fallback_question(context_messages, language)
+
+
+def _summarize_history_gemini_fallback(events_text: str, previous_summary: str = None) -> str:
+    """Fallback clinical summarizer using Gemini's gemini-1.5-flash."""
+    import os
+    try:
+        api_key = settings.gemini_api_key.get_secret_value()
+        if not api_key or api_key == "mock-key-for-dev":
+            api_key = os.getenv("GEMINI_API_KEY", "")
+        if not api_key:
+            raise ValueError("Gemini API key is not configured")
+
+        if previous_summary:
+            system_prompt = (
+                "You are an expert clinical summarizer. You are provided with a previous clinical summary and new patient pre-screening events. "
+                "Update and extend the previous clinical summary by incorporating the new events, maintaining a professional, concise format. "
+                "Do not make diagnostic claims."
+            )
+            user_content = f"Previous summary:\n{previous_summary}\n\nNew events:\n{events_text}"
+        else:
+            system_prompt = (
+                "You are an expert clinical summarizer. Summarize the patient pre-screening events "
+                "and dialogue history into a professional, concise clinical summary. "
+                "Highlight chief complaints, severity, timeline, and observations. Do not make diagnostic claims."
+            )
+            user_content = f"Here is the history to summarize:\n{events_text}"
+
+        payload = {
+            "systemInstruction": {
+                "parts": [{"text": system_prompt}]
+            },
+            "contents": [
+                {
+                    "role": "user",
+                    "parts": [{"text": user_content}]
+                }
+            ],
+            "generationConfig": {
+                "temperature": 0.3,
+                "maxOutputTokens": 500
+            }
+        }
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={api_key}"
+        with httpx.Client(timeout=15.0) as client:
+            resp = client.post(url, json=payload)
+            resp.raise_for_status()
+            data = resp.json()
+            summary = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            logger.info("[Gemini Fallback] Summary generated successfully (%d chars).", len(summary))
+            return summary
+    except Exception as e:
+        logger.error("[Gemini Fallback] Summarization failed: %s", str(e))
         return f"Clinical Consultation Summary (Fallback):\n\nPatient presented with symptoms:\n{events_text}"
