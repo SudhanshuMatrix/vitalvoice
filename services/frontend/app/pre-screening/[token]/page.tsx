@@ -1168,12 +1168,21 @@ export default function PatientPreScreening() {
 											<div className="text-[10px] font-mono text-neutral-400 uppercase tracking-widest truncate min-w-0">
 												{ASSISTANT_NAME}
 											</div>
-											<button
-												onClick={() => setVoiceEnabled(!voiceEnabled)}
-												className="text-[9px] font-bold text-neutral-500 hover:text-neutral-900 transition-colors px-2 py-0.5 bg-neutral-200/50 hover:bg-neutral-200 rounded-md flex items-center gap-1 shrink-0 whitespace-nowrap"
-											>
-												{voiceEnabled ? "🔊 Voice On" : "🔇 Voice Off"}
-											</button>
+											<div className="flex items-center gap-1.5 shrink-0">
+												<button
+													onClick={() => speakText(aiQuestion, language)}
+													className="text-[9px] font-bold text-blue-600 hover:text-blue-900 transition-colors px-2 py-0.5 bg-blue-100/50 hover:bg-blue-100 rounded-md flex items-center gap-1 whitespace-nowrap"
+													title="Replay the AI question aloud"
+												>
+													🔊 Play/Replay
+												</button>
+												<button
+													onClick={() => setVoiceEnabled(!voiceEnabled)}
+													className="text-[9px] font-bold text-neutral-500 hover:text-neutral-900 transition-colors px-2 py-0.5 bg-neutral-200/50 hover:bg-neutral-200 rounded-md flex items-center gap-1 whitespace-nowrap"
+												>
+													{voiceEnabled ? "Voice On" : "Voice Off"}
+												</button>
+											</div>
 										</div>
 										<p className="text-sm font-semibold text-neutral-800 leading-relaxed">
 											{aiQuestion}

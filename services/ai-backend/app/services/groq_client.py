@@ -23,6 +23,42 @@ _FALLBACK_QUESTIONS = {
 }
 
 
+# Sequential high-fidelity questions to gather clinical info step-by-step when API fails
+_FALLBACK_QUESTIONS_SEQUENTIAL = {
+    "en": [
+        "Can you tell me more about your symptoms?",
+        "How long have you been experiencing these symptoms?",
+        "On a scale of 1 to 10, how severe is the discomfort or pain?",
+        "Are you currently taking any medications or do you have other health conditions?",
+        "Is there anything else you would like to share before we complete the pre-screening?"
+    ],
+    "hi": [
+        "क्या आप मुझे अपने लक्षणों के बारे में और बता सकते हैं?",
+        "आपको ये लक्षण कब से महसूस हो रहे हैं?",
+        "1 से 10 के पैमाने पर, यह दर्द या परेशानी कितनी गंभीर है?",
+        "क्या आप वर्तमान में कोई दवाइयाँ ले रहे हैं या आपको कोई अन्य चिकित्सीय समस्या है?",
+        "क्या कोई और जानकारी है जो आप डॉक्टर के साथ साझा करना चाहेंगे?"
+    ]
+}
+
+
+def get_fallback_question(context_messages: list, language: str = "en") -> str:
+    """Choose a sequential question based on conversation turns to avoid repeating the same query."""
+    turn_idx = len([m for m in context_messages if m.get("role") == "user"])
+    seq_list = _FALLBACK_QUESTIONS_SEQUENTIAL.get(language)
+    if seq_list:
+        idx = min(turn_idx, len(seq_list) - 1)
+        return seq_list[idx]
+    
+    if turn_idx == 0:
+        return _FALLBACK_QUESTIONS.get(language, _FALLBACK_QUESTIONS["en"])
+    else:
+        seq_list_en = _FALLBACK_QUESTIONS_SEQUENTIAL["en"]
+        idx = min(turn_idx, len(seq_list_en) - 1)
+        return seq_list_en[idx]
+
+
+
 class GroqClient:
 	def __init__(self):
 		self._client = Groq(api_key=settings.groq_api_key.get_secret_value())
@@ -72,7 +108,7 @@ class GroqClient:
 			return resp.choices[0].message.content.strip()
 		except Exception as e:
 			logger.error("Groq LLM question generation failed: %s", str(e))
-			return _FALLBACK_QUESTIONS.get(language, _FALLBACK_QUESTIONS["en"])
+			return get_fallback_question(context_messages, language)
 
 	def extract_symptoms(self, full_transcript: str) -> dict:
 		"""Extract structured symptoms, severity, temperature, and condition category."""
