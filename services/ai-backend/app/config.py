@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-	model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
+	model_config = SettingsConfigDict(env_file=(".env", "../.env", "../../.env"), extra="ignore")
 
 	groq_api_key: SecretStr = SecretStr("mock-key-for-dev")
 	hf_token: SecretStr = SecretStr("mock-token-for-dev")

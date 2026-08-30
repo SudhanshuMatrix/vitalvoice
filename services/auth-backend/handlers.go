@@ -352,11 +352,16 @@ func CreateHistory(w http.ResponseWriter, r *http.Request) {
 		docIDVal = req.DoctorID
 	}
 
+	var aadhaarIDVal interface{} = nil
+	if req.AadhaarID != "" {
+		aadhaarIDVal = req.AadhaarID
+	}
+
 	var historyID string
 	err := DB.QueryRow(`
-		INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token, aadhaar_hash)
-		VALUES ($1, $2, $3, $4, $5)
-		RETURNING id`, docIDVal, req.ConditionCategory, req.PatientName, patientToken, aadhaarHash).Scan(&historyID)
+		INSERT INTO histories (doctor_id, condition_category, patient_name, patient_token, aadhaar_hash, aadhaar_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
+		RETURNING id`, docIDVal, req.ConditionCategory, req.PatientName, patientToken, aadhaarHash, aadhaarIDVal).Scan(&historyID)
 
 	if err != nil {
 		http.Error(w, "failed to create patient history: "+err.Error(), http.StatusInternalServerError)
@@ -464,6 +469,7 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		ConditionCategory string        `json:"condition_category"`
 		PatientName       string        `json:"patient_name"`
 		PatientToken      string        `json:"patient_token"`
+		AadhaarID         *string       `json:"aadhaar_id,omitempty"`
 		CreatedAt         time.Time     `json:"created_at"`
 		LastUpdate        time.Time     `json:"last_update"`
 		AccessGranted     bool          `json:"access_granted"`
@@ -484,10 +490,11 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	var docID sql.NullString
 	var cond sql.NullString
 	var callRoom sql.NullString
+	var aadhaarID sql.NullString
 	err = DB.QueryRow(`
-		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update, active_call_room_id 
+		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update, active_call_room_id, aadhaar_id 
 		FROM histories 
-		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate, &callRoom)
+		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate, &callRoom, &aadhaarID)
 	if err != nil {
 		http.Error(w, "history not found", http.StatusNotFound)
 		return
@@ -500,6 +507,10 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	if callRoom.Valid {
 		s := callRoom.String
 		history.ActiveCallRoomID = &s
+	}
+	if aadhaarID.Valid {
+		s := aadhaarID.String
+		history.AadhaarID = &s
 	}
 	history.ConditionCategory = cond.String
 	history.AccessGranted = true
@@ -1608,9 +1619,9 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 
 	if req.AadhaarID != "" {
 		hash := hashAadhaar(req.AadhaarID)
-		query += fmt.Sprintf(", aadhaar_hash = $%d", paramIdx)
-		params = append(params, hash)
-		paramIdx++
+		query += fmt.Sprintf(", aadhaar_hash = $%d, aadhaar_id = $%d", paramIdx, paramIdx+1)
+		params = append(params, hash, req.AadhaarID)
+		paramIdx += 2
 	}
 
 	query += fmt.Sprintf(" WHERE id = $%d", paramIdx)

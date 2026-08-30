@@ -89,6 +89,36 @@ export default function DoctorDashboard() {
 		return [];
 	});
 
+	const getAIQuestionForEvent = (item: any, index: number) => {
+		if (!selectedHistory || !selectedHistory.messages) return null;
+		const messages = selectedHistory.messages;
+		
+		// Find all user messages in the chat history
+		const userMessages = messages.filter((m: any) => m.role === "user");
+		
+		if (index < userMessages.length) {
+			const targetUserMsg = userMessages[index];
+			const originalIndex = messages.indexOf(targetUserMsg);
+			if (originalIndex > 0) {
+				const prevMsg = messages[originalIndex - 1];
+				if (prevMsg && prevMsg.role === "assistant") {
+					return prevMsg.content;
+				}
+			}
+		}
+
+		// Fallback: match by content
+		const contentIndex = messages.findIndex((m: any) => m.role === "user" && m.content === item.transcript);
+		if (contentIndex > 0) {
+			const prevMsg = messages[contentIndex - 1];
+			if (prevMsg && prevMsg.role === "assistant") {
+				return prevMsg.content;
+			}
+		}
+
+		return null;
+	};
+
 	const markSummaryAsViewed = (patientId: string) => {
 		const updated = [...viewedPatientIds];
 		if (!updated.includes(patientId)) {
@@ -1640,35 +1670,67 @@ export default function DoctorDashboard() {
 													</div>
 												) : (
 													<div className="relative border-l border-neutral-100 pl-4 space-y-4">
-														{selectedHistory.timeline.map((item: any, i: number) => (
-															<div key={item.id || i} className="relative">
-																{/* Dot */}
-																<span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full bg-orange-500 ring-4 ring-white" />
-																<div className="text-[10px] font-mono text-neutral-400">
-																	{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-																</div>
-																<p className="mt-1 text-sm font-medium text-neutral-800 leading-relaxed">
-																	"{item.transcript}"
-																</p>
-																{item.symptom && (
-																	<div className="mt-1.5 flex flex-wrap gap-2">
-																		<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
-																			Symptom: {item.symptom}
-																		</span>
-																		{item.severity && (
-																			<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
-																				Severity: {item.severity}/10
-																			</span>
+														{selectedHistory.timeline.map((item: any, i: number) => {
+															const prevItem = i > 0 ? selectedHistory.timeline[i - 1] : null;
+															const showDateHeader = !prevItem || new Date(prevItem.timestamp).toDateString() !== new Date(item.timestamp).toDateString();
+															const aiQuestion = getAIQuestionForEvent(item, i);
+
+															return (
+																<React.Fragment key={item.id || i}>
+																	{showDateHeader && (
+																		<div className="relative py-1 first:pt-0 -ml-4 pl-4 mb-2">
+																			<span className="absolute -left-[18px] top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-neutral-300 ring-4 ring-white" />
+																			<div className="text-[10px] font-extrabold uppercase tracking-widest text-neutral-400 font-mono">
+																				{new Date(item.timestamp).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
+																			</div>
+																		</div>
+																	)}
+																	<div className="relative">
+																		{/* Dot */}
+																		<span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full bg-orange-500 ring-4 ring-white" />
+																		<div className="text-[10px] font-mono text-neutral-400">
+																			{new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+																		</div>
+
+																		{/* AI Question */}
+																		{aiQuestion && (
+																			<div className="mt-1.5 text-xs text-neutral-500 bg-neutral-50/80 border border-neutral-100 rounded-lg p-2 max-w-xl">
+																				<span className="font-bold text-neutral-400 text-[9px] uppercase tracking-wider block mb-0.5">AI Question</span>
+																				<p className="italic text-neutral-600">"{aiQuestion}"</p>
+																			</div>
 																		)}
-																		{item.temperature && (
-																			<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
-																				Temp: {item.temperature}°C
-																			</span>
+
+																		{/* Patient Transcript Response */}
+																		<div className={cn("mt-1.5", aiQuestion ? "pl-2 border-l-2 border-neutral-200/50" : "")}>
+																			{aiQuestion && (
+																				<span className="font-bold text-orange-500 text-[9px] uppercase tracking-wider block mb-0.5">Patient Response</span>
+																			)}
+																			<p className="text-sm font-medium text-neutral-800 leading-relaxed">
+																				"{item.transcript}"
+																			</p>
+																		</div>
+
+																		{item.symptom && (
+																			<div className="mt-1.5 flex flex-wrap gap-2">
+																				<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																					Symptom: {item.symptom}
+																				</span>
+																				{item.severity && (
+																					<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																						Severity: {item.severity}/10
+																					</span>
+																				)}
+																				{item.temperature && (
+																					<span className="inline-flex items-center gap-1 rounded bg-neutral-100 px-2 py-0.5 text-[9px] font-bold text-neutral-600 font-mono">
+																						Temp: {item.temperature}°C
+																					</span>
+																				)}
+																			</div>
 																		)}
 																	</div>
-																)}
-															</div>
-														))}
+																</React.Fragment>
+															);
+														})}
 													</div>
 												)}
 											</div>

@@ -96,48 +96,131 @@ const INITIAL_GREETINGS: Record<string, string> = {
 	as: "নমস্কাৰ, মই আপোনাৰ প্ৰি-স্ক্ৰীনিং সহকাৰী। আজি আপোনাৰ কি কি লক্ষণ দেখা দিছে?"
 };
 
-const HealthProfileCard = ({ historyDetails }: { historyDetails: any }) => (
+const HealthProfileCard = ({
+	historyDetails,
+	isEditing,
+	setIsEditing,
+	nameInput,
+	setNameInput,
+	aadhaarInput,
+	setAadhaarInput,
+	onSave,
+	saving,
+	saveSuccess
+}: {
+	historyDetails: any;
+	isEditing: boolean;
+	setIsEditing: (val: boolean) => void;
+	nameInput: string;
+	setNameInput: (val: string) => void;
+	aadhaarInput: string;
+	setAadhaarInput: (val: string) => void;
+	onSave: (e: React.FormEvent) => void;
+	saving: boolean;
+	saveSuccess: boolean;
+}) => (
 	<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-left">
-		<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4 font-['Space_Grotesk']">
-			Patient Health Profile
-		</h3>
-		<div className="space-y-3">
-			<div>
-				<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Patient Name</div>
-				<div className="text-base font-bold text-neutral-900 mt-0.5">{historyDetails.patient_name || "Patient"}</div>
-			</div>
-			{historyDetails.aadhaar_id && (
-				<div className="border-t border-neutral-100 pt-2">
-					<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Aadhaar ID</div>
-					<div className="text-xs font-mono text-neutral-900 mt-0.5">xxxx-xxxx-{historyDetails.aadhaar_id.slice(-4)}</div>
-				</div>
+		<div className="flex justify-between items-center mb-4">
+			<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+				Patient Health Profile
+			</h3>
+			{!isEditing && (
+				<button
+					onClick={() => setIsEditing(true)}
+					className="text-[10px] font-bold text-orange-500 hover:text-orange-600 transition-colors uppercase tracking-wider"
+				>
+					Edit Profile
+				</button>
 			)}
-			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-				<span className="text-xs text-neutral-500 font-medium">Status</span>
-				<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
-					Authorized
-				</span>
-			</div>
-			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-				<span className="text-xs text-neutral-500 font-medium">Topic</span>
-				<span className="text-[10px] font-bold text-neutral-700">
-					{historyDetails.condition_category || "Checking Symptoms"}
-				</span>
-			</div>
-			<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
-				<span className="text-xs text-neutral-500 font-medium">Updated</span>
-				<span className="text-[10px] text-neutral-400 font-mono">
-					{new Date(historyDetails.last_update).toLocaleString("en-US", {
-						month: "numeric",
-						day: "numeric",
-						year: "numeric",
-						hour: "numeric",
-						minute: "2-digit",
-						hour12: true,
-					})}
-				</span>
-			</div>
 		</div>
+		{isEditing ? (
+			<form onSubmit={onSave} className="space-y-3">
+				<div>
+					<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+						Full Name
+					</label>
+					<input
+						type="text"
+						required
+						value={nameInput}
+						onChange={(e) => setNameInput(e.target.value)}
+						placeholder="e.g. Rajesh Kumar"
+						className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none text-neutral-900"
+					/>
+				</div>
+				<div>
+					<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+						Aadhaar ID
+					</label>
+					<input
+						type="text"
+						value={aadhaarInput}
+						onChange={(e) => setAadhaarInput(e.target.value.replace(/\D/g, "").slice(0, 12))}
+						placeholder="12-digit number"
+						className="w-full rounded-lg border border-neutral-200 px-3 py-1.5 text-xs bg-white focus:border-neutral-900 focus:outline-none text-neutral-900"
+					/>
+				</div>
+				{saveSuccess && (
+					<div className="text-[9px] text-emerald-600 font-bold font-mono">
+						Saved successfully!
+					</div>
+				)}
+				<div className="flex gap-2 pt-1">
+					<button
+						type="submit"
+						disabled={saving || !nameInput.trim()}
+						className="rounded-lg bg-neutral-950 text-white px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300"
+					>
+						{saving ? "Saving..." : "Save"}
+					</button>
+					<button
+						type="button"
+						onClick={() => setIsEditing(false)}
+						className="rounded-lg border border-neutral-200 bg-white text-neutral-600 px-3 py-1.5 text-[9px] font-bold uppercase tracking-wider hover:bg-neutral-50"
+					>
+						Cancel
+					</button>
+				</div>
+			</form>
+		) : (
+			<div className="space-y-3">
+				<div>
+					<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Patient Name</div>
+					<div className="text-base font-bold text-neutral-900 mt-0.5">{historyDetails.patient_name || "Patient"}</div>
+				</div>
+				{historyDetails.aadhaar_id && (
+					<div className="border-t border-neutral-100 pt-2">
+						<div className="text-[10px] text-neutral-400 uppercase font-bold tracking-wider">Aadhaar ID</div>
+						<div className="text-xs font-mono text-neutral-900 mt-0.5">xxxx-xxxx-{historyDetails.aadhaar_id.slice(-4)}</div>
+					</div>
+				)}
+				<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+					<span className="text-xs text-neutral-500 font-medium">Status</span>
+					<span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-100">
+						Authorized
+					</span>
+				</div>
+				<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+					<span className="text-xs text-neutral-500 font-medium">Topic</span>
+					<span className="text-[10px] font-bold text-neutral-700">
+						{historyDetails.condition_category || "Checking Symptoms"}
+					</span>
+				</div>
+				<div className="flex justify-between items-center border-t border-neutral-100 pt-2">
+					<span className="text-xs text-neutral-500 font-medium">Updated</span>
+					<span className="text-[10px] text-neutral-400 font-mono">
+						{new Date(historyDetails.last_update).toLocaleString("en-US", {
+							month: "numeric",
+							day: "numeric",
+							year: "numeric",
+							hour: "numeric",
+							minute: "2-digit",
+							hour12: true,
+						})}
+					</span>
+				</div>
+			</div>
+		)}
 	</div>
 );
 
@@ -261,6 +344,7 @@ export default function PatientPreScreening() {
 	const [aadhaarInput, setAadhaarInput] = useState("");
 	const [savingProfile, setSavingProfile] = useState(false);
 	const [profileSaveSuccess, setProfileSaveSuccess] = useState(false);
+	const [isEditingProfile, setIsEditingProfile] = useState(false);
 
 	// Video call join state
 	const [joinRoomCode, setJoinRoomCode] = useState("");
@@ -346,6 +430,13 @@ export default function PatientPreScreening() {
 
 	const [historyDetails, setHistoryDetails] = useState<any>(null);
 	const [loadingDetails, setLoadingDetails] = useState(false);
+
+	useEffect(() => {
+		if (historyDetails) {
+			setPatientNameInput(historyDetails.patient_name || "");
+			setAadhaarInput(historyDetails.aadhaar_id || "");
+		}
+	}, [historyDetails]);
 
 	const flatPrescriptions = (historyDetails?.prescriptions || []).flatMap((p: any) =>
 		(p.items || []).map((item: any) => ({
@@ -693,7 +784,7 @@ export default function PatientPreScreening() {
 		setProfileSaveSuccess(false);
 
 		try {
-			const res = await fetch(`/api/histories/${historyId}?patient_token=${patientToken}`, {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}?patient_token=${patientToken}`, {
 				method: "PUT",
 				headers: {
 					"Content-Type": "application/json",
@@ -706,7 +797,11 @@ export default function PatientPreScreening() {
 
 			if (res.ok) {
 				setProfileSaveSuccess(true);
-				setTimeout(() => setProfileSaveSuccess(false), 3000);
+				fetchPatientHistoryDetails(historyId, patientToken);
+				setTimeout(() => {
+					setProfileSaveSuccess(false);
+					setIsEditingProfile(false);
+				}, 1500);
 			}
 		} catch (err) {
 			console.error(err);
@@ -959,7 +1054,18 @@ export default function PatientPreScreening() {
 							<div className="md:col-span-2 flex flex-col gap-6">
 								{/* Mobile Health Profile (Only visible on mobile) */}
 								<div className="md:hidden">
-									<HealthProfileCard historyDetails={historyDetails} />
+									<HealthProfileCard
+										historyDetails={historyDetails}
+										isEditing={isEditingProfile}
+										setIsEditing={setIsEditingProfile}
+										nameInput={patientNameInput}
+										setNameInput={setPatientNameInput}
+										aadhaarInput={aadhaarInput}
+										setAadhaarInput={setAadhaarInput}
+										onSave={handleSaveProfile}
+										saving={savingProfile}
+										saveSuccess={profileSaveSuccess}
+									/>
 								</div>
 
 								{/* Clinical Summary */}
@@ -1132,7 +1238,18 @@ export default function PatientPreScreening() {
 							<div className="flex flex-col gap-6">
 								{/* Desktop Health Profile */}
 								<div className="hidden md:block">
-									<HealthProfileCard historyDetails={historyDetails} />
+									<HealthProfileCard
+										historyDetails={historyDetails}
+										isEditing={isEditingProfile}
+										setIsEditing={setIsEditingProfile}
+										nameInput={patientNameInput}
+										setNameInput={setPatientNameInput}
+										aadhaarInput={aadhaarInput}
+										setAadhaarInput={setAadhaarInput}
+										onSave={handleSaveProfile}
+										saving={savingProfile}
+										saveSuccess={profileSaveSuccess}
+									/>
 								</div>
 
 								{/* Vocal Signals Observations */}
@@ -1318,7 +1435,7 @@ export default function PatientPreScreening() {
 								)}
 
 								{/* Patient Details Form */}
-								{historyId && !historyDetails && (
+								{historyId && (
 									<form onSubmit={handleSaveProfile} className="border-t border-neutral-100 pt-4 space-y-3">
 										<h4 className="text-xs font-bold text-neutral-600 font-['Space_Grotesk']">
 											Patient Details (Optional)
