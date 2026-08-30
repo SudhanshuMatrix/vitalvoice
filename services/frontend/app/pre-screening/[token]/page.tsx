@@ -80,6 +80,22 @@ const TRANSLATIONS = {
 	},
 };
 
+const INITIAL_GREETINGS: Record<string, string> = {
+	en: "Hello, I am your pre-screening assistant. What symptoms are you experiencing today?",
+	hi: "नमस्ते, मैं आपका प्री-स्क्रीनिंग सहायक हूँ। आज आपको क्या लक्षण महसूस हो रहे हैं?",
+	pa: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਤੁਹਾਡਾ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਤੁਹਾਨੂੰ ਕੀ ਲੱਛਣ ਮਹਿਸੂਸ ਹੋ ਰਹੇ ਹਨ?",
+	bn: "নমস্কার, আমি আপনার প্রি-স্ক্রিনিং সহকারী। আজ আপনার কী কী লক্ষণ দেখা দিচ্ছে?",
+	te: "నమస్కారం, నేను మీ ప్రీ-స్క్రీనింగ్ అసిస్టెంట్‌ని. ఈరోజు మీకు ఎలాంటి లక్షణాలు కనిపిస్తున్నాయి?",
+	mr: "नमस्कार, मी तुमचा प्री-स्क्रीनिंग सहाय्यक आहे. आज तुम्हाला कोणती लक्षणे जाणवत आहेत?",
+	ta: "வணக்கம், நான் உங்கள் முன் பரிσοதனை உதவியாளர். இன்று உங்களுக்கு என்ன அறிகுறிகள் உள்ளன?",
+	ur: "سلام، میں آپ کا پری اسکریننگ اسسٹنٹ ہوں۔ آج آپ کو کیا علامات محسوس ہو رہی ہیں؟",
+	gu: "નમસ્તે, હું તમારો પ્રੀ-સ્ક્રીનિંગ આસિસ્ટન્ટ છું. આજે તમને કયા લક્ષણો દેખાઈ રહ્યા છે?",
+	kn: "ನಮಸ್ಕಾರ, ನಾನು ನಿಮ್ಮ ಪ್ರಿ-ಸ್ಕ್ರೀನಿಂಗ್ ಅಸಿಸ್ಟೆಂಟ್. ಇಂದು ನಿಮಗೆ ಯಾವ ರೋಗಲಕ್ಷಣಗಳು ಕಾಣಿಸಿಕೊಳ್ಳುತ್ತಿವೆ?",
+	or: "ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ପ୍ରି-ସ୍କ୍ରିନିଂ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କଣ ସବੁ ଲକ୍ଷଣ ଅନୁଭବ ହେଉଛି?",
+	ml: "നമസ്കാരം, ഞാൻ നിങ്ങളുടെ പ്രീ-സ്ക്രീനിംഗ് അസിസ്റ്റന്റ് ആണ്. ഇന്ന് നിങ്ങൾക്ക് എന്തൊക്കെ ലക്ഷണങ്ങളാണ് ഉള്ളത്?",
+	as: "নমস্কাৰ, মই আপোনাৰ প্ৰি-স্ক্ৰীনিং সহকাৰী। আজি আপোনাৰ কি কি লক্ষণ দেখা দিছে?"
+};
+
 const HealthProfileCard = ({ historyDetails }: { historyDetails: any }) => (
 	<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm text-left">
 		<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-4 font-['Space_Grotesk']">
@@ -211,7 +227,7 @@ export default function PatientPreScreening() {
 
 	const [doctorID, setDoctorID] = useState<string | null>(null);
 	const [doctorName, setDoctorName] = useState<string | null>(null);
-	const [language, setLanguage] = useState<"en" | "hi" | "pa">("en");
+	const [language, setLanguage] = useState<string>("en");
 	const [error, setError] = useState<string | null>(null);
 	const [resolvingToken, setResolvingToken] = useState(true);
 	
@@ -264,7 +280,7 @@ export default function PatientPreScreening() {
 	const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 	const audioChunksRef = useRef<Blob[]>([]);
 
-	const t = TRANSLATIONS[language];
+	const t = TRANSLATIONS[language as keyof typeof TRANSLATIONS] || TRANSLATIONS["en"];
 
 	// Network connection monitoring
 	useEffect(() => {
@@ -318,6 +334,15 @@ export default function PatientPreScreening() {
 			}
 		};
 	}, [aiQuestion, started, language, voiceEnabled]);
+
+	// Dynamically update the initial greeting when the language is changed
+	useEffect(() => {
+		if (started && chatHistory.length <= 1) {
+			const greet = INITIAL_GREETINGS[language] || INITIAL_GREETINGS["en"];
+			setAiQuestion(greet);
+			setChatHistory([{ role: "assistant", content: greet }]);
+		}
+	}, [language, started]);
 
 	const [historyDetails, setHistoryDetails] = useState<any>(null);
 	const [loadingDetails, setLoadingDetails] = useState(false);
@@ -436,24 +461,6 @@ export default function PatientPreScreening() {
 
 	const startPreScreening = () => {
 		setStarted(true);
-		const initialGreetings = {
-			en: "Hello, I am your pre-screening assistant. What symptoms are you experiencing today?",
-			hi: "नमस्ते, मैं आपका प्री-स्क्रीनिंग सहायक हूँ। आज आपको क्या लक्षण महसूस हो रहे हैं?",
-			pa: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਤੁਹਾਡਾ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਤੁਹਾਨੂੰ ਕੀ ਲੱਛਣ ਮਹਿਸੂਸ ਹੋ ਰਹੇ ਹਨ?",
-			bn: "নমস্কার, আমি আপনার প্রি-স্ক্রিনিং সহকারী। আজ আপনার কী কী লক্ষণ দেখা দিচ্ছে?",
-			te: "నమస్కారం, నేను మీ ప్రీ-స్క్రీనింగ్ అసిస్టెంట్‌ని. ఈరోజు మీకు ఎలాంటి లక్షణాలు కనిపిస్తున్నాయి?",
-			mr: "नमस्कार, मी तुमचा प्री-स्क्रीनिंग सहाय्यक आहे. आज तुम्हाला कोणती लक्षणे जाणवत आहेत?",
-			ta: "வணக்கம், நான் உங்கள் முன் பரிசோதனை உதவியாளர். இன்று உங்களுக்கு என்ன அறிகுறிகள் உள்ளன?",
-			ur: "سلام، میں آپ کا پری اسکریننگ اسسٹنٹ ہوں۔ آج آپ کو کیا علامات محسوس ہو رہی ہیں؟",
-			gu: "નમસ્તે, હું તમારો પ્રી-સ્ક્રીનિંગ આસિસ્ટન્ટ છું. આજે તમને કયા લક્ષણો દેખાઈ રહ્યા છે?",
-			kn: "ನಮಸ್ಕಾರ, ನಾನು ನಿಮ್ಮ ಪ್ರಿ-ಸ್ಕ್ರೀನಿಂಗ್ ಅಸಿಸ್ಟೆಂಟ್. ಇಂದು ನಿಮಗೆ ಯಾವ ರೋಗಲಕ್ಷಣಗಳು ಕಾಣಿಸಿಕೊಳ್ಳುತ್ತಿವೆ?",
-			or: "ନମସ୍କାର, ମୁଁ ଆପଣଙ୍କର ପ୍ରି-ସ୍କ୍ରିନିଂ ସହାୟକ। ଆଜି ଆପଣଙ୍କୁ କଣ ସବୁ ଲକ୍ଷଣ ଅନୁଭବ ହେଉଛି?",
-			ml: "നമസ്കാരം, ഞാൻ നിങ്ങളുടെ പ്രീ-സ്ക്രീനിംഗ് അസിസ്റ്റന്റ് ആണ്. ഇന്ന് നിങ്ങൾക്ക് എന്തൊക്കെ ലക്ഷണങ്ങളാണ് ഉള്ളത്?",
-			as: "নমস্কাৰ, মই আপোনাৰ প্ৰি-স্ক্ৰীনিং সহকাৰী। আজি আপোনাৰ কি কি লক্ষণ দেখা দিছে?"
-		};
-		const greet = initialGreetings[language] || initialGreetings["en"];
-		setAiQuestion(greet);
-		setChatHistory([{ role: "assistant", content: greet }]);
 	};
 
 	// Unified Answer Submitter
@@ -759,7 +766,12 @@ export default function PatientPreScreening() {
 						</div>
 						<div>
 							<h3 className="text-lg font-bold font-['Space_Grotesk'] text-neutral-900">Incoming Video Call</h3>
-							<p className="text-xs text-neutral-500 mt-1">Dr. {doctorName || "your doctor"} is calling you for consultation.</p>
+							<p className="text-xs text-neutral-500 mt-1">
+								{doctorName
+									? (doctorName.trim().toLowerCase().startsWith("dr") ? doctorName.trim() : `Dr. ${doctorName.trim()}`)
+									: "your doctor"
+								} is calling you for consultation.
+							</p>
 						</div>
 						<div className="flex gap-3">
 							<button
@@ -870,7 +882,7 @@ export default function PatientPreScreening() {
 						</h2>
 						{doctorName && (
 							<div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-100 text-[10px] sm:text-xs font-bold text-orange-600 uppercase tracking-wider mb-4">
-								DR. {doctorName}
+								{doctorName.trim().toLowerCase().startsWith("dr") ? doctorName.trim() : `Dr. ${doctorName.trim()}`}
 							</div>
 						)}
 						<p className="text-xs text-neutral-500 leading-relaxed mb-6 max-w-md mx-auto">
@@ -899,7 +911,7 @@ export default function PatientPreScreening() {
 							{doctorName && (
 								<div className="shrink-0 flex items-center gap-1.5 text-neutral-500 text-[10px] sm:text-xs font-mono uppercase tracking-wider bg-neutral-50 px-2.5 py-1 rounded-lg border border-neutral-100">
 									<span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-									<span>Clinician: DR. {doctorName}</span>
+									<span>Clinician: {doctorName.trim().toLowerCase().startsWith("dr") ? doctorName.trim() : `Dr. ${doctorName.trim()}`}</span>
 								</div>
 							)}
 						</div>
