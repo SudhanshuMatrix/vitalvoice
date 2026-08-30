@@ -53,6 +53,88 @@ const ASSISTANT_GREETINGS: Record<string, string> = {
 	as: "নমস্কাৰ, মই ট্ৰুভইচ এআই এচিষ্টেণ্ট। আজি মই এই ৰোগীজনৰ প্ৰি-স্ক্ৰীনিং ৰেকৰ্ডত আপোনাক কেনেকৈ সহায় কৰিব পাৰোঁ?",
 };
 
+function renderMarkdown(text: string) {
+	if (!text) return null;
+	const lines = text.split("\n");
+	return lines.map((line, idx) => {
+		let isListItem = false;
+		let cleanLine = line.trim();
+		if (cleanLine.startsWith("* ")) {
+			isListItem = true;
+			cleanLine = cleanLine.substring(2);
+		} else if (cleanLine.startsWith("- ")) {
+			isListItem = true;
+			cleanLine = cleanLine.substring(2);
+		}
+
+		let isHeader = false;
+		let headerLevel = 0;
+		if (cleanLine.startsWith("#")) {
+			const matchHeader = cleanLine.match(/^(#{1,6})\s+(.*)$/);
+			if (matchHeader) {
+				isHeader = true;
+				headerLevel = matchHeader[1].length;
+				cleanLine = matchHeader[2];
+			}
+		}
+
+		const parts: React.ReactNode[] = [];
+		const regex = /\*\*(.*?)\*\*/g;
+		let lastIndex = 0;
+		let match;
+		while ((match = regex.exec(cleanLine)) !== null) {
+			if (match.index > lastIndex) {
+				parts.push(cleanLine.substring(lastIndex, match.index));
+			}
+			parts.push(
+				<strong key={match.index} className="font-bold text-neutral-900">
+					{match[1]}
+				</strong>
+			);
+			lastIndex = regex.lastIndex;
+		}
+		if (lastIndex < cleanLine.length) {
+			parts.push(cleanLine.substring(lastIndex));
+		}
+
+		if (isHeader) {
+			const headerClasses = [
+				"text-base font-bold text-neutral-900 mt-3 mb-1 font-['Space_Grotesk']", // h1
+				"text-sm font-bold text-neutral-900 mt-2.5 mb-1 font-['Space_Grotesk']", // h2
+				"text-xs font-bold text-neutral-900 mt-2 mb-1 font-['Space_Grotesk']", // h3
+				"text-xs font-bold text-neutral-900 mt-1.5 mb-1 font-['Space_Grotesk']", // h4
+				"text-[10px] font-bold text-neutral-900 mt-1 mb-1 font-['Space_Grotesk']", // h5
+				"text-[9px] font-bold text-neutral-900 mt-1 mb-1 font-['Space_Grotesk']", // h6
+			];
+			const hClass = headerClasses[headerLevel - 1] || headerClasses[2];
+			return (
+				<div key={idx} className={hClass}>
+					{parts}
+				</div>
+			);
+		}
+
+		if (isListItem) {
+			return (
+				<div key={idx} className="flex items-start gap-1.5 pl-4 py-0.5">
+					<span className="text-neutral-400 select-none">•</span>
+					<span className="flex-1">{parts}</span>
+				</div>
+			);
+		}
+
+		if (cleanLine === "") {
+			return <div key={idx} className="h-2" />;
+		}
+
+		return (
+			<div key={idx} className="py-0.5">
+				{parts}
+			</div>
+		);
+	});
+}
+
 export default function DoctorDashboard() {
 	const router = useRouter();
 	const [token, setToken] = useState<string | null>(null);
@@ -1664,8 +1746,8 @@ export default function DoctorDashboard() {
 													</div>
 												</div>
 
-												<div className="prose prose-sm max-w-none text-neutral-700 leading-relaxed font-sans whitespace-pre-wrap bg-neutral-50/50 p-5 border border-neutral-100 rounded-xl min-h-[250px] text-xs">
-													{selectedHistory.report}
+												<div className="prose prose-sm max-w-none text-neutral-700 leading-relaxed font-sans bg-neutral-50/50 p-5 border border-neutral-100 rounded-xl min-h-[250px] text-xs">
+													{renderMarkdown(selectedHistory.report)}
 												</div>
 
 												<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-neutral-100 pt-4">
@@ -1698,45 +1780,47 @@ export default function DoctorDashboard() {
 												<p className="text-xs text-neutral-400 max-w-sm mx-auto leading-relaxed mb-4">
 													This patient does not have an AI pre-consultation summary report. Generate one now by clicking below.
 												</p>
-												<button
-													onClick={handleGenerateAISummary}
-													disabled={loading}
-													className="mb-4 rounded-lg bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider transition-all inline-flex items-center gap-1.5 active:scale-95 disabled:opacity-50 select-none cursor-pointer"
-												>
-													{loading ? (
-														<>
-															<svg className="animate-spin h-3.5 w-3.5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
-																<circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-																<path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-															</svg>
-															<span>Generating Summary...</span>
-														</>
-													) : (
-														<>
-															<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-																<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
-															</svg>
-															<span>Generate AI Summary &amp; Topic</span>
-														</>
-													)}
-												</button>
-												{(() => {
-													const patientsWithSummaries = patients.filter((p: any) => p.has_summary && p.id !== selectedPatientId);
-													if (patientsWithSummaries.length > 0) {
-														return (
-															<button
-																onClick={() => setSelectedPatientId(patientsWithSummaries[0].id)}
-																className="rounded-lg border border-neutral-200 hover:border-neutral-300 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5"
-															>
-																<span>Jump to {patientsWithSummaries[0].patient_name}'s Summary</span>
-																<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-																	<polyline points="9 18 15 12 9 6" />
+												<div className="flex flex-wrap items-center justify-center gap-3">
+													<button
+														onClick={handleGenerateAISummary}
+														disabled={loading}
+														className="rounded-lg bg-orange-600 hover:bg-orange-700 text-white px-5 py-2.5 text-[10px] font-bold uppercase tracking-wider transition-all inline-flex items-center gap-1.5 active:scale-95 disabled:opacity-50 select-none cursor-pointer"
+													>
+														{loading ? (
+															<>
+																<svg className="animate-spin h-3.5 w-3.5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+																	<circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+																	<path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
 																</svg>
-															</button>
-														);
-													}
-													return null;
-												})()}
+																<span>Generating Summary...</span>
+															</>
+														) : (
+															<>
+																<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+																	<path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />
+																</svg>
+																<span>Generate AI Summary &amp; Topic</span>
+															</>
+														)}
+													</button>
+													{(() => {
+														const patientsWithSummaries = patients.filter((p: any) => p.has_summary && p.id !== selectedPatientId);
+														if (patientsWithSummaries.length > 0) {
+															return (
+																<button
+																	onClick={() => setSelectedPatientId(patientsWithSummaries[0].id)}
+																	className="rounded-lg border border-neutral-200 hover:border-neutral-300 bg-white text-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-wider transition-colors inline-flex items-center gap-1.5"
+																>
+																	<span>Jump to {patientsWithSummaries[0].patient_name}'s Summary</span>
+																	<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+																		<polyline points="9 18 15 12 9 6" />
+																	</svg>
+																</button>
+															);
+														}
+														return null;
+													})()}
+												</div>
 											</div>
 										)}
 									</div>
@@ -1827,8 +1911,8 @@ export default function DoctorDashboard() {
 													<h3 className="text-xs font-bold tracking-widest uppercase text-neutral-400 mb-3">
 														Clinical Pre-Consult Report Summary
 													</h3>
-													<div className="prose prose-xs max-w-none text-xs text-neutral-700 leading-relaxed font-sans whitespace-pre-line">
-														{selectedHistory.report}
+													<div className="prose prose-xs max-w-none text-xs text-neutral-700 leading-relaxed font-sans">
+														{renderMarkdown(selectedHistory.report)}
 													</div>
 												</div>
 											)}

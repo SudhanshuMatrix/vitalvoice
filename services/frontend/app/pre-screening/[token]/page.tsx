@@ -303,6 +303,88 @@ const VoiceSignalsCard = ({ signal }: { signal: any }) => (
 	</div>
 );
 
+function renderMarkdown(text: string) {
+	if (!text) return null;
+	const lines = text.split("\n");
+	return lines.map((line, idx) => {
+		let isListItem = false;
+		let cleanLine = line.trim();
+		if (cleanLine.startsWith("* ")) {
+			isListItem = true;
+			cleanLine = cleanLine.substring(2);
+		} else if (cleanLine.startsWith("- ")) {
+			isListItem = true;
+			cleanLine = cleanLine.substring(2);
+		}
+
+		let isHeader = false;
+		let headerLevel = 0;
+		if (cleanLine.startsWith("#")) {
+			const matchHeader = cleanLine.match(/^(#{1,6})\s+(.*)$/);
+			if (matchHeader) {
+				isHeader = true;
+				headerLevel = matchHeader[1].length;
+				cleanLine = matchHeader[2];
+			}
+		}
+
+		const parts: React.ReactNode[] = [];
+		const regex = /\*\*(.*?)\*\*/g;
+		let lastIndex = 0;
+		let match;
+		while ((match = regex.exec(cleanLine)) !== null) {
+			if (match.index > lastIndex) {
+				parts.push(cleanLine.substring(lastIndex, match.index));
+			}
+			parts.push(
+				<strong key={match.index} className="font-bold text-neutral-900">
+					{match[1]}
+				</strong>
+			);
+			lastIndex = regex.lastIndex;
+		}
+		if (lastIndex < cleanLine.length) {
+			parts.push(cleanLine.substring(lastIndex));
+		}
+
+		if (isHeader) {
+			const headerClasses = [
+				"text-base font-bold text-neutral-900 mt-3 mb-1 font-['Space_Grotesk']", // h1
+				"text-sm font-bold text-neutral-900 mt-2.5 mb-1 font-['Space_Grotesk']", // h2
+				"text-xs font-bold text-neutral-900 mt-2 mb-1 font-['Space_Grotesk']", // h3
+				"text-xs font-bold text-neutral-900 mt-1.5 mb-1 font-['Space_Grotesk']", // h4
+				"text-[10px] font-bold text-neutral-900 mt-1 mb-1 font-['Space_Grotesk']", // h5
+				"text-[9px] font-bold text-neutral-900 mt-1 mb-1 font-['Space_Grotesk']", // h6
+			];
+			const hClass = headerClasses[headerLevel - 1] || headerClasses[2];
+			return (
+				<div key={idx} className={hClass}>
+					{parts}
+				</div>
+			);
+		}
+
+		if (isListItem) {
+			return (
+				<div key={idx} className="flex items-start gap-1.5 pl-4 py-0.5">
+					<span className="text-neutral-400 select-none">•</span>
+					<span className="flex-1">{parts}</span>
+				</div>
+			);
+		}
+
+		if (cleanLine === "") {
+			return <div key={idx} className="h-2" />;
+		}
+
+		return (
+			<div key={idx} className="py-0.5">
+				{parts}
+			</div>
+		);
+	});
+}
+
 export default function PatientPreScreening() {
 	const params = useParams();
 	const router = useRouter();
@@ -1094,7 +1176,9 @@ export default function PatientPreScreening() {
 										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-['Space_Grotesk']">
 											Clinical Summary
 										</h3>
-										<p className="text-neutral-600 font-mono whitespace-pre-wrap">{historyDetails.report}</p>
+										<div className="text-neutral-600 font-sans">
+											{renderMarkdown(historyDetails.report)}
+										</div>
 									</div>
 								)}
 
