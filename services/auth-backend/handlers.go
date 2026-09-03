@@ -1849,3 +1849,131 @@ func UpdatePrescription(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
 }
+
+type AmbulanceCallReq struct {
+	Location      string `json:"location"`
+	ContactNumber string `json:"contact_number"`
+	PatientName   string `json:"patient_name"`
+	PatientToken  string `json:"patient_token"`
+}
+
+func HandleCallAmbulance(w http.ResponseWriter, r *http.Request, historyID string) {
+	var req AmbulanceCallReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		req = AmbulanceCallReq{}
+	}
+
+	// Fetch patient name & doctor ID from history
+	var patientName string
+	var doctorID sql.NullString
+	var pToken string
+	err := DB.QueryRow("SELECT patient_name, doctor_id, patient_token FROM histories WHERE id = $1", historyID).Scan(&patientName, &doctorID, &pToken)
+	if err != nil {
+		http.Error(w, "history not found", http.StatusNotFound)
+		return
+	}
+
+	if req.PatientName != "" {
+		patientName = req.PatientName
+	}
+
+	loc := req.Location
+	if loc == "" {
+		loc = "Emergency ambulance dispatch requested from Patient Dashboard"
+	}
+
+	var docIDVal interface{} = nil
+	if doctorID.Valid {
+		docIDVal = doctorID.String
+	}
+
+	// Insert into ambulance_calls
+	var callID string
+	err = DB.QueryRow(`
+		INSERT INTO ambulance_calls (health_history_id, patient_name, doctor_id, location, contact_number, status)
+		VALUES ($1, $2, $3, $4, $5, 'dispatched')
+		RETURNING id`, historyID, patientName, docIDVal, loc, req.ContactNumber).Scan(&callID)
+	if err != nil {
+		log.Printf("Failed to insert ambulance_call record: %v", err)
+	}
+
+	// Create high-severity timeline event
+	transcript := fmt.Sprintf("🚨 EMERGENCY: Patient %s requested an Ambulance! Notes: %s", patientName, loc)
+	var eventID string
+	_ = DB.QueryRow(`
+		INSERT INTO timeline_events (health_history_id, transcript, symptom, severity)
+		VALUES ($1, $2, 'Ambulance Call Emergency', 5)
+		RETURNING id`, historyID, transcript).Scan(&eventID)
+
+	// Update last_update in history
+	_, _ = DB.Exec("UPDATE histories SET last_update = NOW() WHERE id = $1", historyID)
+
+	// Prepare payload for real-time WebSocket broadcasting
+	eventPayload := map[string]interface{}{
+		"type":           "ambulance_alert",
+		"id":             callID,
+		"history_id":     historyID,
+		"patient_name":   patientName,
+		"doctor_id":      docIDVal,
+		"location":       loc,
+		"contact_number": req.ContactNumber,
+		"timestamp":      time.Now(),
+		"severity":       5,
+		"message":        fmt.Sprintf("Patient %s has requested an emergency ambulance!", patientName),
+	}
+
+	// Broadcast to history subscribers AND all doctor dashboard subscribers
+	Hub.Broadcast(historyID, eventPayload)
+	Hub.BroadcastAll(eventPayload)
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	json.NewEncoder(w).Encode(map[string]interface{}{
+		"success": true,
+		"call_id": callID,
+		"message": "Ambulance alert dispatched to doctor and emergency network",
+	})
+}
+
+func ListAmbulanceAlerts(w http.ResponseWriter, r *http.Request) {
+	rows, err := DB.Query(`
+		SELECT a.id, a.health_history_id, a.patient_name, a.doctor_id, a.location, a.contact_number, a.status, a.created_at
+		FROM ambulance_calls a
+		WHERE a.created_at >= NOW() - INTERVAL '24 hours'
+		ORDER BY a.created_at DESC
+		LIMIT 50`)
+	if err != nil {
+		http.Error(w, "failed to query ambulance alerts: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+
+	var alerts []map[string]interface{}
+	for rows.Next() {
+		var id, historyID, patientName, status string
+		var doctorID, location, contactNumber sql.NullString
+		var createdAt time.Time
+
+		if err := rows.Scan(&id, &historyID, &patientName, &doctorID, &location, &contactNumber, &status, &createdAt); err == nil {
+			alert := map[string]interface{}{
+				"id":             id,
+				"history_id":     historyID,
+				"patient_name":   patientName,
+				"status":         status,
+				"created_at":     createdAt,
+				"location":       location.String,
+				"contact_number": contactNumber.String,
+				"doctor_id":      doctorID.String,
+			}
+			alerts = append(alerts, alert)
+		}
+	}
+
+	if alerts == nil {
+		alerts = []map[string]interface{}{}
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(alerts)
+}
+

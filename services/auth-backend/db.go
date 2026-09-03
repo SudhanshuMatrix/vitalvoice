@@ -215,6 +215,17 @@ func runMigrations() error {
 		`CREATE INDEX IF NOT EXISTS idx_attachments_history ON attachments(health_history_id);`,
 		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS active_call_room_id VARCHAR(50);`,
 		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS aadhaar_id VARCHAR(20);`,
+		`CREATE TABLE IF NOT EXISTS ambulance_calls (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			health_history_id UUID NOT NULL REFERENCES histories(id) ON DELETE CASCADE,
+			patient_name VARCHAR(255) NOT NULL,
+			doctor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+			location TEXT,
+			contact_number VARCHAR(50),
+			status VARCHAR(50) DEFAULT 'dispatched',
+			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_ambulance_calls_history ON ambulance_calls(health_history_id);`,
 	}
 
 	for _, query := range queries {

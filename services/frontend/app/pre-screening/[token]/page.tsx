@@ -433,6 +433,77 @@ export default function PatientPreScreening() {
 	const [activeTab, setActiveTab] = useState<"interview" | "dashboard">("interview");
 	const [incomingCallRoomId, setIncomingCallRoomId] = useState<string | null>(null);
 	const [declinedCallRoomId, setDeclinedCallRoomId] = useState<string | null>(null);
+	// Ambulance call state
+	const [showAmbulanceModal, setShowAmbulanceModal] = useState(false);
+	const [ambulanceLocation, setAmbulanceLocation] = useState("");
+	const [ambulanceContact, setAmbulanceContact] = useState("");
+	const [ambulanceCalling, setAmbulanceCalling] = useState(false);
+	const [ambulanceDispatched, setAmbulanceDispatched] = useState(false);
+
+	const handleConfirmAmbulanceCall = async (e?: React.FormEvent) => {
+		if (e) e.preventDefault();
+		let currentHId = historyId;
+		let currentPToken = patientToken;
+
+		if (!currentHId) {
+			try {
+				const createRes = await fetch(`${BACKEND_HTTP}/api/histories`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						doctor_id: doctorID || "",
+						condition_category: "Emergency Ambulance Request",
+						patient_name: patientNameInput.trim() || ("Patient " + new Date().toLocaleDateString()),
+						aadhaar_id: aadhaarInput.trim() || "",
+					}),
+				});
+				if (createRes.ok) {
+					const hData = await createRes.json();
+					currentHId = hData.history_id;
+					currentPToken = hData.patient_token;
+					setHistoryId(hData.history_id);
+					setPatientToken(hData.patient_token);
+				}
+			} catch (err) {
+				console.error("Failed to auto-create history for emergency:", err);
+			}
+		}
+
+		if (!currentHId) {
+			showToast("Emergency Dispatch Error", "Please call emergency services directly: 108 / 112");
+			return;
+		}
+
+		setAmbulanceCalling(true);
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${currentHId}/ambulance`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					location: ambulanceLocation.trim() || "Requested from Patient Dashboard",
+					contact_number: ambulanceContact.trim(),
+					patient_name: patientNameInput.trim() || historyDetails?.patient_name || "Patient",
+					patient_token: currentPToken
+				})
+			});
+			if (res.ok) {
+				setAmbulanceDispatched(true);
+				setShowAmbulanceModal(false);
+				showToast("🚨 Ambulance Dispatched", "Emergency alert sent to doctor dashboard & response network.");
+				if (currentHId && currentPToken) {
+					fetchPatientHistoryDetails(currentHId, currentPToken);
+				}
+			} else {
+				throw new Error("Failed to dispatch ambulance call");
+			}
+		} catch (err: any) {
+			console.error("Ambulance call error:", err);
+			showToast("Emergency Dispatch Error", "Could not dispatch online. Please call emergency services directly: 108");
+		} finally {
+			setAmbulanceCalling(false);
+		}
+	};
+
 	// Toast notifications
 	const [toastError, setToastError] = useState<{ title: string; detail?: string } | null>(null);
 	const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -997,7 +1068,76 @@ export default function PatientPreScreening() {
 				</div>
 			)}
 
-			{/* Top Bar with Language Switcher */}
+			{/* Emergency Ambulance Confirmation Modal */}
+			{showAmbulanceModal && (
+				<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+					<div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl max-w-md w-full text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
+						<div className="relative mx-auto h-16 w-16 flex items-center justify-center rounded-full bg-red-100 text-red-600">
+							<span className="absolute inset-0 rounded-full bg-red-500/20 animate-ping" />
+							<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+								<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-1.1 0-2 .9-2 2v8c0 .6.4 1 1 1h2" />
+								<circle cx="7" cy="17" r="2" />
+								<circle cx="17" cy="17" r="2" />
+								<path d="M10 8V4 M8 6h4" />
+							</svg>
+						</div>
+						<div>
+							<h3 className="text-xl font-bold font-['Space_Grotesk'] text-red-600">Request Emergency Ambulance?</h3>
+							<p className="text-xs text-neutral-500 mt-1.5 leading-relaxed">
+								This will trigger an immediate emergency alert on your doctor&apos;s dashboard and send dispatch notifications to emergency services.
+							</p>
+						</div>
+						<form onSubmit={handleConfirmAmbulanceCall} className="space-y-3 text-left">
+							<div>
+								<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+									Current Location / Address (Optional)
+								</label>
+								<input
+									type="text"
+									value={ambulanceLocation}
+									onChange={(e) => setAmbulanceLocation(e.target.value)}
+									placeholder="e.g. Flat 402, Block B, Green Park Apartments"
+									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-neutral-50 focus:border-red-500 focus:bg-white focus:outline-none"
+								/>
+							</div>
+							<div>
+								<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+									Contact Phone Number (Optional)
+								</label>
+								<input
+									type="tel"
+									value={ambulanceContact}
+									onChange={(e) => setAmbulanceContact(e.target.value)}
+									placeholder="e.g. +91 9876543210"
+									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-neutral-50 focus:border-red-500 focus:bg-white focus:outline-none font-mono"
+								/>
+							</div>
+							<div className="flex gap-3 pt-2">
+								<button
+									type="button"
+									onClick={() => setShowAmbulanceModal(false)}
+									className="flex-1 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 py-3 text-xs font-bold uppercase tracking-wider transition-colors"
+								>
+									Cancel
+								</button>
+								<button
+									type="submit"
+									disabled={ambulanceCalling}
+									className="flex-1 rounded-xl bg-red-600 hover:bg-red-700 text-white py-3 text-xs font-bold uppercase tracking-wider transition-colors shadow-lg shadow-red-600/30 flex items-center justify-center gap-1.5"
+								>
+									{ambulanceCalling ? "Dispatching..." : "🚨 CALL AMBULANCE"}
+								</button>
+							</div>
+						</form>
+						<div className="pt-2 border-t border-neutral-100 text-[10px] text-neutral-400 font-mono">
+							Or call national emergency services directly:{" "}
+							<a href="tel:108" className="text-red-600 font-bold underline ml-1">108 (India)</a>
+						</div>
+					</div>
+				</div>
+			)}
+
+			{/* Top Bar with Language Switcher & Call Ambulance */}
 			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between">
 				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
 					<img
@@ -1009,11 +1149,21 @@ export default function PatientPreScreening() {
 					<span className="text-neutral-900 -ml-1">VOICE</span>
 				</div>
 
-				<div className="flex items-center gap-3 sm:gap-4 shrink-0">
+				<div className="flex items-center gap-2 sm:gap-3 shrink-0">
+					{/* Call Ambulance Header Button */}
+					<button
+						onClick={() => setShowAmbulanceModal(true)}
+						className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-md shadow-red-600/20 flex items-center gap-1.5 animate-pulse"
+					>
+						<span className="text-xs">🚨</span>
+						<span className="hidden xs:inline">CALL AMBULANCE</span>
+						<span className="xs:hidden">AMBULANCE</span>
+					</button>
+
 					{/* Online status indicator */}
 					<div className="flex items-center gap-1.5">
 						<span className={cn("h-1.5 w-1.5 rounded-full shrink-0", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
-						<span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400 hidden sm:inline whitespace-nowrap">
+						<span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400 hidden md:inline whitespace-nowrap">
 							{isOnline ? t.onlineStatus : t.offlineStatus}
 						</span>
 					</div>
@@ -1113,7 +1263,33 @@ export default function PatientPreScreening() {
 							)}
 						</div>
 
-						{/* Access Requests */}
+						{/* Active Ambulance Dispatched Banner */}
+						{ambulanceDispatched && (
+							<div className="bg-red-500 text-white rounded-2xl p-5 shadow-lg shadow-red-500/20 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 animate-in fade-in slide-in-from-top-4 duration-300">
+								<div className="flex items-start gap-3">
+									<div className="h-10 w-10 rounded-full bg-white/20 flex items-center justify-center text-xl shrink-0">
+										🚨
+									</div>
+									<div>
+										<div className="font-bold text-sm font-['Space_Grotesk'] uppercase tracking-wider flex items-center gap-2">
+											<span>AMBULANCE DISPATCHED</span>
+											<span className="h-2 w-2 rounded-full bg-white animate-ping" />
+										</div>
+										<p className="text-xs opacity-95 mt-0.5 leading-relaxed">
+											Emergency ambulance request has been sent to doctor dashboard and response team.
+										</p>
+									</div>
+								</div>
+								<div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+									<a
+										href="tel:108"
+										className="flex-1 sm:flex-initial text-center bg-white hover:bg-neutral-100 text-red-600 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider shadow transition-colors"
+									>
+										Call 108 Direct
+									</a>
+								</div>
+							</div>
+						)}
 						{accessRequests.length > 0 && (
 							<div className="flex flex-col gap-3">
 								{accessRequests.map((req) => (

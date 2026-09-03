@@ -164,6 +164,33 @@ func (h *DashboardHub) Broadcast(historyID string, event interface{}) {
 	}
 }
 
+func (h *DashboardHub) BroadcastAll(event interface{}) {
+	payload, err := json.Marshal(event)
+	if err != nil {
+		log.Printf("[WS HUB] BroadcastAll marshal failed: %v", err)
+		return
+	}
+
+	h.mu.RLock()
+	connsMap := make(map[*DashboardClient]string)
+	for historyID, subscribers := range h.subscribers {
+		for client := range subscribers {
+			connsMap[client] = historyID
+		}
+	}
+	h.mu.RUnlock()
+
+	for client, hID := range connsMap {
+		go func(c *DashboardClient, historyID string) {
+			if err := c.WriteMessage(websocket.TextMessage, payload); err != nil {
+				log.Printf("[WS HUB] Write error during BroadcastAll: %v", err)
+				_ = c.Close()
+				h.Unsubscribe(historyID, c)
+			}
+		}(client, hID)
+	}
+}
+
 func ServeDashboardWS(w http.ResponseWriter, r *http.Request) {
 	const prefix = "/ws/dashboard/"
 
@@ -179,8 +206,8 @@ func ServeDashboardWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Validate history ID exists in DB
-	if DB != nil {
+	// Validate history ID exists in DB (unless subscribing to global 'all' channel)
+	if DB != nil && historyID != "all" {
 		if !isValidUUID(historyID) {
 			handleWSError(w, r, "history not found", http.StatusNotFound)
 			return

@@ -116,9 +116,19 @@ func main() {
 			} else {
 				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 			}
+		case "ambulance":
+			if r.Method == http.MethodPost {
+				HandleCallAmbulance(w, r, id)
+			} else {
+				http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			}
 		default:
 			http.Error(w, "unknown subroute", http.StatusNotFound)
 		}
+	})
+
+	mux.HandleFunc("/api/doctors/ambulance-alerts", func(w http.ResponseWriter, r *http.Request) {
+		AuthMiddleware(http.HandlerFunc(ListAmbulanceAlerts)).ServeHTTP(w, r)
 	})
 
 	mux.HandleFunc("/api/auth/aadhaar-login", AadhaarLogin)

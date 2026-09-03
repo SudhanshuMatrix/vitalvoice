@@ -106,3 +106,53 @@ self.addEventListener("fetch", (event) => {
 function log(msg) {
 	console.log(`[TrueVoice SW] ${msg}`);
 }
+
+// Push Notification Event: handles background notifications
+self.addEventListener("push", (event) => {
+	log("Push notification received");
+	let data = { title: "🚨 Emergency Notification", body: "New urgent alert from TrueVoice" };
+	if (event.data) {
+		try {
+			data = event.data.json();
+		} catch (e) {
+			data.body = event.data.text();
+		}
+	}
+
+	const options = {
+		body: data.body || data.message || "Emergency notification received",
+		icon: "/icons/icon-192.png",
+		badge: "/icons/icon-192.png",
+		vibrate: [200, 100, 200, 100, 400],
+		tag: data.tag || "emergency-alert",
+		renotify: true,
+		data: {
+			url: data.url || "/dashboard"
+		}
+	};
+
+	event.waitUntil(self.registration.showNotification(data.title || "TrueVoice Alert", options));
+});
+
+// Notification Click Event: focus or open dashboard
+self.addEventListener("notificationclick", (event) => {
+	log("Notification clicked");
+	event.notification.close();
+
+	const targetUrl = (event.notification.data && event.notification.data.url) || "/dashboard";
+
+	event.waitUntil(
+		clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+			for (let i = 0; i < windowClients.length; i++) {
+				const client = windowClients[i];
+				if (client.url.includes("/dashboard") && "focus" in client) {
+					return client.focus();
+				}
+			}
+			if (clients.openWindow) {
+				return clients.openWindow(targetUrl);
+			}
+		})
+	);
+});
+

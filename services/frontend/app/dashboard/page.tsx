@@ -159,6 +159,145 @@ export default function DoctorDashboard() {
 		toastTimerRef.current = setTimeout(() => setToastError(null), 6000);
 	};
 
+	// Ambulance Emergency Alerts & Browser Notification state
+	const [ambulanceAlerts, setAmbulanceAlerts] = useState<any[]>([]);
+	const [activeEmergencyAlert, setActiveEmergencyAlert] = useState<any | null>(null);
+	const [notifPermission, setNotifPermission] = useState<string>("default");
+
+	// Audio Alert Generator
+	const playEmergencyAudioAlert = () => {
+		if (typeof window === "undefined") return;
+		try {
+			const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+			if (!AudioCtx) return;
+			const ctx = new AudioCtx();
+			const playTone = (freq: number, start: number, duration: number) => {
+				const osc = ctx.createOscillator();
+				const gain = ctx.createGain();
+				osc.type = "sine";
+				osc.frequency.setValueAtTime(freq, ctx.currentTime + start);
+				gain.gain.setValueAtTime(0.3, ctx.currentTime + start);
+				gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + start + duration);
+				osc.connect(gain);
+				gain.connect(ctx.destination);
+				osc.start(ctx.currentTime + start);
+				osc.stop(ctx.currentTime + start + duration);
+			};
+			playTone(880, 0, 0.15);
+			playTone(1100, 0.2, 0.25);
+			playTone(880, 0.5, 0.15);
+			playTone(1100, 0.7, 0.35);
+		} catch (e) {
+			console.error("Audio alert error:", e);
+		}
+	};
+
+	// Request Browser / PWA Notification permission
+	const requestNotificationPermission = async () => {
+		if (typeof window !== "undefined" && "Notification" in window) {
+			try {
+				const perm = await Notification.requestPermission();
+				setNotifPermission(perm);
+				if (perm === "granted") {
+					showToast("Notifications Enabled", "You will receive instant system popups for ambulance calls and emergency alerts.", "success");
+				}
+			} catch (e) {
+				console.error(e);
+			}
+		}
+	};
+
+	// Trigger Web / PWA Notification Popup
+	const triggerWebNotification = (title: string, body: string, url = "/dashboard") => {
+		if (typeof window === "undefined" || !("Notification" in window)) return;
+		if (Notification.permission === "granted") {
+			try {
+				if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+					navigator.serviceWorker.ready.then((reg) => {
+						reg.showNotification(title, {
+							body,
+							icon: "/icons/icon-192.png",
+							badge: "/icons/icon-192.png",
+							tag: "ambulance-alert",
+							renotify: true,
+							vibrate: [200, 100, 200, 100, 400],
+							data: { url }
+						} as any);
+					});
+				} else {
+					new Notification(title, {
+						body,
+						icon: "/icons/icon-192.png",
+						tag: "ambulance-alert"
+					});
+				}
+			} catch (err) {
+				console.error("Notification creation failed:", err);
+			}
+		}
+	};
+
+	// Fetch recent ambulance alerts
+	const fetchAmbulanceAlerts = async (jwtToken: string) => {
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/doctors/ambulance-alerts?t=${Date.now()}`, {
+				headers: { Authorization: `Bearer ${jwtToken}` },
+			});
+			if (res.ok) {
+				const data = await res.json();
+				setAmbulanceAlerts(data || []);
+			}
+		} catch (err) {
+			console.error("Error fetching ambulance alerts:", err);
+		}
+	};
+
+	// Connect to Global Dashboard WebSocket for real-time Emergency Alerts
+	useEffect(() => {
+		if (!token) return;
+
+		if (typeof window !== "undefined" && "Notification" in window) {
+			setNotifPermission(Notification.permission);
+		}
+
+		fetchAmbulanceAlerts(token);
+
+		let ws: WebSocket | null = null;
+		try {
+			const wsUrl = `${BACKEND_WS}/ws/dashboard/all`;
+			ws = new WebSocket(wsUrl);
+
+			ws.onmessage = (evt) => {
+				try {
+					const data = JSON.parse(evt.data);
+					if (data && data.type === "ambulance_alert") {
+						playEmergencyAudioAlert();
+						setActiveEmergencyAlert(data);
+						setAmbulanceAlerts((prev) => [data, ...prev]);
+						triggerWebNotification(
+							`🚨 AMBULANCE CALL: ${data.patient_name || "Patient"}`,
+							`Location/Notes: ${data.location || "Patient Dashboard Emergency Request"}`
+						);
+						fetchPatients(token, true);
+					}
+				} catch (e) {
+					console.error("Error parsing WS message:", e);
+				}
+			};
+		} catch (err) {
+			console.error("WS connection error:", err);
+		}
+
+		const interval = setInterval(() => {
+			fetchAmbulanceAlerts(token);
+		}, 10000);
+
+		return () => {
+			if (ws) ws.close();
+			clearInterval(interval);
+		};
+	}, [token]);
+
 	// Tabs/panels
 	const [activeTab, setActiveTab] = useState<"timeline" | "summary" | "prescribe" | "assistant" | "video">("summary");
 
@@ -1278,6 +1417,16 @@ export default function DoctorDashboard() {
 				</div>
 
 				<div className="hidden lg:flex items-center gap-4 shrink-0">
+					{notifPermission !== "granted" && (
+						<button
+							onClick={requestNotificationPermission}
+							className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 text-orange-600 px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-orange-100 transition-colors whitespace-nowrap"
+							title="Enable system popup notifications for ambulance and emergency calls"
+						>
+							🔔 Enable Popups
+						</button>
+					)}
+
 					<button
 						onClick={handleGenerateLink}
 						className="inline-flex items-center gap-2 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-50 transition-colors whitespace-nowrap"
@@ -1293,6 +1442,55 @@ export default function DoctorDashboard() {
 					</button>
 				</div>
 			</header>
+
+			{/* Sticky Critical Ambulance Emergency Alert Banner */}
+			{activeEmergencyAlert && (
+				<div className="relative z-50 bg-red-600 text-white px-4 md:px-6 py-3 shadow-xl animate-in slide-in-from-top duration-300">
+					<div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+						<div className="flex items-start md:items-center gap-3">
+							<div className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-lg shrink-0">
+								<span className="absolute inset-0 rounded-full bg-white/30 animate-ping" />
+								🚨
+							</div>
+							<div>
+								<div className="font-bold text-sm font-['Space_Grotesk'] uppercase tracking-wider flex items-center gap-2">
+									<span>EMERGENCY: AMBULANCE CALLED BY {activeEmergencyAlert.patient_name || "PATIENT"}</span>
+									<span className="text-[9px] bg-white text-red-700 px-2 py-0.5 rounded font-black font-mono">CRITICAL</span>
+								</div>
+								<p className="text-xs text-red-100 mt-0.5 leading-snug font-mono">
+									Location/Notes: {activeEmergencyAlert.location || "Patient Dashboard Emergency Request"}
+									{activeEmergencyAlert.contact_number && ` | Contact: ${activeEmergencyAlert.contact_number}`}
+								</p>
+							</div>
+						</div>
+						<div className="flex items-center gap-2 shrink-0">
+							{activeEmergencyAlert.history_id && (
+								<button
+									onClick={() => {
+										setSelectedPatientId(activeEmergencyAlert.history_id);
+										setActiveTab("summary");
+									}}
+									className="bg-white hover:bg-neutral-100 text-red-700 px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors shadow-sm"
+								>
+									View Patient
+								</button>
+							)}
+							<a
+								href="tel:108"
+								className="bg-red-950 hover:bg-black text-white px-3.5 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors border border-red-400/40"
+							>
+								Call 108
+							</a>
+							<button
+								onClick={() => setActiveEmergencyAlert(null)}
+								className="text-red-200 hover:text-white px-2 py-1 text-xs font-bold uppercase tracking-wider transition-colors ml-1"
+							>
+								Dismiss
+							</button>
+						</div>
+					</div>
+				</div>
+			)}
 
 			{/* Pre-screening Link Modal */}
 			{linkToken && (
@@ -1363,18 +1561,28 @@ export default function DoctorDashboard() {
 							<div className="space-y-2">
 								{patients.map((p) => {
 									const active = selectedPatientId === p.id;
+									const hasAmbulanceAlert = ambulanceAlerts.some((a) => a.history_id === p.id);
 									return (
 										<div
 											key={p.id}
 											onClick={() => setSelectedPatientId(p.id)}
 											className={cn(
-												"cursor-pointer rounded-xl border p-3 sm:p-4 transition-all duration-200",
-												active
+												"cursor-pointer rounded-xl border p-3 sm:p-4 transition-all duration-200 relative overflow-hidden",
+												hasAmbulanceAlert
+													? "border-red-500 bg-red-50/30 ring-2 ring-red-500/20"
+													: active
 													? "border-orange-500 bg-orange-50/20"
 													: "border-neutral-200/60 bg-white hover:border-neutral-300"
 											)}
 										>
-											<div className="font-semibold text-sm text-neutral-900">{p.patient_name}</div>
+											<div className="flex items-center justify-between gap-1">
+												<div className="font-semibold text-sm text-neutral-900 truncate">{p.patient_name}</div>
+												{hasAmbulanceAlert && (
+													<span className="bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse shrink-0">
+														🚨 AMBULANCE
+													</span>
+												)}
+											</div>
 											<div className="flex items-center justify-between mt-2 text-[10px]">
 												<span className="font-mono text-neutral-400 uppercase tracking-wider">
 													{p.condition_category || "General Checkup"}
