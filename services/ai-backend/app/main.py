@@ -757,3 +757,163 @@ async def summarize_patient_history(history_id: str, req: SummaryRequest):
 	return {"summary": summary}
 
 
+def extract_text_and_ocr(pdf_bytes: bytes) -> str:
+	import fitz
+	from PIL import Image
+	import io
+
+	try:
+		doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+	except Exception as e:
+		logger.error(f"[OCR] Failed to open PDF bytes with fitz: {e}")
+		return f"[Error: Failed to open PDF document: {e}]"
+
+	extracted_pages = []
+	for page_num, page in enumerate(doc):
+		text = page.get_text()
+		if text and len(text.strip()) > 20:
+			extracted_pages.append(f"--- Page {page_num + 1} (Digital Text) ---\n{text.strip()}")
+		else:
+			# If digital text is empty, try to OCR the page by rendering it
+			try:
+				import easyocr
+				# Initialize reader (using CPU)
+				reader = easyocr.Reader(['en', 'hi'], gpu=False)
+
+				import numpy as np
+				pix = page.get_pixmap(dpi=150)
+				img_data = pix.tobytes("png")
+				img = Image.open(io.BytesIO(img_data))
+				img_np = np.array(img)
+
+				ocr_res = reader.readtext(img_np)
+				if ocr_res:
+					ocr_text = "\n".join([item[1] for item in ocr_res])
+					extracted_pages.append(f"--- Page {page_num + 1} (Local OCR Text) ---\n{ocr_text}")
+				else:
+					extracted_pages.append(f"--- Page {page_num + 1} (No text detected via OCR) ---")
+			except Exception as ocr_err:
+				logger.error(f"[OCR] Failed to perform OCR on page {page_num + 1}: {ocr_err}")
+				extracted_pages.append(f"--- Page {page_num + 1} (OCR Error: {ocr_err}) ---")
+
+	return "\n\n".join(extracted_pages)
+
+
+def merge_summary_with_pdf(previous_summary: str | None, pdf_text: str) -> str:
+	api_key = settings.nvidia_api_key.get_secret_value()
+	system_prompt = (
+		"You are an expert clinical assistant. Your task is to update and extend the patient's existing Clinical Pre-Consult Report Summary "
+		"by incorporating the findings from their newly uploaded PDF medical report.\n\n"
+		"Guidelines:\n"
+		"1. Analyze the newly uploaded medical report text.\n"
+		"2. Review the existing pre-consult summary (if any).\n"
+		"3. Integrate the extracted PDF information (such as lab results, values, prescriptions, diagnostic impressions) into the summary. Do not lose any details from the existing pre-consult summary (such as chief complaints, vocal observations, or pre-screening dialogue).\n"
+		"4. Structure the updated report cleanly using markdown. Use clear sections like:\n"
+		"   - Chief Complaints & Timeline (existing pre-screening info)\n"
+		"   - Vocal Biomarkers & Speech observations (existing pre-screening info)\n"
+		"   - Uploaded PDF Medical Report Summary (new OCR findings, including test dates, key metrics/values with reference ranges if abnormal, and findings)\n"
+		"   - Clinical Observations & Summary (synthesized summary of the patient's condition)\n"
+		"5. Keep the tone professional, objective, and clinical. Do not make diagnostic claims. If abnormal values are present in the PDF, list them exactly as reported."
+	)
+
+	user_content = f"Existing Clinical Pre-Consult Report Summary:\n{previous_summary or 'None (No previous summary)'}\n\nNewly Uploaded PDF Medical Report Text:\n{pdf_text}"
+
+	# Try NVIDIA Llama NIM
+	if api_key and not api_key.startswith("nvapi-mock"):
+		try:
+			headers = {
+				"Authorization": "Bearer " + api_key,
+				"Content-Type": "application/json",
+				"Accept": "application/json",
+			}
+			payload = {
+				"model": "meta/llama-3.2-11b-vision-instruct",
+				"messages": [
+					{"role": "system", "content": system_prompt},
+					{"role": "user", "content": user_content}
+				],
+				"temperature": 0.3,
+				"max_tokens": 1000,
+				"stream": False,
+			}
+			with httpx.Client(timeout=30.0) as client:
+				resp = client.post(
+					"https://integrate.api.nvidia.com/v1/chat/completions",
+					headers=headers,
+					json=payload,
+				)
+				resp.raise_for_status()
+				data = resp.json()
+				return data["choices"][0]["message"]["content"].strip()
+		except Exception as e:
+			logger.warning(f"[NVIDIA PDF Merge] Failed: {e}. Falling back to Groq.")
+
+	# Fallback to Groq
+	try:
+		from app.services.groq_client import GroqClient
+		groq = GroqClient()
+		resp = groq._client.chat.completions.create(
+			model="openai/gpt-oss-120b",
+			messages=[
+				{"role": "system", "content": system_prompt},
+				{"role": "user", "content": user_content}
+			],
+			temperature=0.3,
+			max_tokens=1000
+		)
+		return resp.choices[0].message.content.strip()
+	except Exception as e:
+		logger.error(f"[Groq PDF Merge] Failed: {e}")
+		# Final fallback: plain text concatenation
+		return (
+			f"{previous_summary or ''}\n\n"
+			f"### Uploaded PDF Medical Report Summary\n"
+			f"Text extracted from PDF:\n{pdf_text}"
+		)
+
+
+@app.post("/api/ai/ocr-pdf-report")
+async def ocr_pdf_report(health_history_id: str = Form(...), file: UploadFile = File(...)):
+	# 1. Read file bytes
+	try:
+		pdf_bytes = await file.read()
+	except Exception as e:
+		logger.error(f"Failed to read uploaded PDF file: {e}")
+		raise HTTPException(status_code=400, detail=f"Failed to read file: {str(e)}")
+
+	# 2. Local PDF text extraction and OCR (Offline)
+	logger.info(f"[PDF OCR] Starting local text extraction & OCR for history {health_history_id}...")
+	extracted_text = extract_text_and_ocr(pdf_bytes)
+	logger.info(f"[PDF OCR] Local extraction finished. Character count: {len(extracted_text)}")
+
+	# 3. Fetch previous summary from Go backend
+	previous_summary = None
+	try:
+		go_history_url = settings.go_backend_url + f"/api/histories/{health_history_id}"
+		async with httpx.AsyncClient() as client:
+			resp = await client.get(go_history_url, headers={"X-Internal-Call": "true"}, timeout=5.0)
+			if resp.status_code == 200:
+				hdata = resp.json()
+				previous_summary = hdata.get("report")
+	except Exception as e:
+		logger.error(f"Error fetching previous summary from Go backend: {e}")
+
+	# 4. Merge previous summary with extracted PDF text
+	logger.info("[PDF OCR] Merging PDF content with clinical summary...")
+	summary = merge_summary_with_pdf(previous_summary, extracted_text)
+
+	# 5. Save the summary back to Go backend report endpoint
+	if summary:
+		try:
+			go_report_url = settings.go_backend_url + f"/api/histories/{health_history_id}/report"
+			async with httpx.AsyncClient() as client:
+				resp = await client.post(go_report_url, json={"content": summary}, timeout=10.0)
+				if resp.status_code != 200:
+					logger.error(f"Failed to post summary report to Go backend: status={resp.status_code}")
+		except Exception as e:
+			logger.error(f"Error posting summary to Go backend: {e}")
+
+	return {"summary": summary}
+
+
+

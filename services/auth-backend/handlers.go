@@ -9,6 +9,7 @@ import (
 	"io"
 	"log"
 	"math"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -1262,8 +1263,79 @@ func UploadAttachment(w http.ResponseWriter, r *http.Request) {
 	// Update last_update
 	_, _ = DB.Exec("UPDATE histories SET last_update = NOW() WHERE id = $1", historyID)
 
+	// If the file is a PDF, trigger local OCR and summary update in the background
+	contentType := header.Header.Get("Content-Type")
+	isPDF := contentType == "application/pdf" || strings.HasSuffix(strings.ToLower(header.Filename), ".pdf")
+	if isPDF {
+		_, _ = file.Seek(0, io.SeekStart)
+		fileBytes, err := io.ReadAll(file)
+		if err == nil {
+			go processPDFReportInBackground(historyID, header.Filename, fileBytes)
+		} else {
+			log.Printf("[PDF OCR] Failed to read PDF file bytes for OCR: %v", err)
+		}
+	}
+
 	w.WriteHeader(http.StatusCreated)
 	json.NewEncoder(w).Encode(map[string]string{"storage_key": storageKey})
+}
+
+func processPDFReportInBackground(historyID, filename string, fileBytes []byte) {
+	log.Printf("[PDF OCR] Starting background OCR pipeline for history %s...", historyID)
+
+	aiURL := normalizeURL(os.Getenv("AI_SERVICE_URL"), "http")
+	if aiURL == "" {
+		aiURL = "http://localhost:8000"
+	}
+
+	body := &bytes.Buffer{}
+	writer := multipart.NewWriter(body)
+
+	err := writer.WriteField("health_history_id", historyID)
+	if err != nil {
+		log.Printf("[PDF OCR] failed to write field: %v", err)
+		return
+	}
+
+	part, err := writer.CreateFormFile("file", filename)
+	if err != nil {
+		log.Printf("[PDF OCR] failed to create form file: %v", err)
+		return
+	}
+	_, err = io.Copy(part, bytes.NewReader(fileBytes))
+	if err != nil {
+		log.Printf("[PDF OCR] failed to copy file bytes: %v", err)
+		return
+	}
+
+	err = writer.Close()
+	if err != nil {
+		log.Printf("[PDF OCR] failed to close writer: %v", err)
+		return
+	}
+
+	req, err := http.NewRequest("POST", aiURL+"/api/ai/ocr-pdf-report", body)
+	if err != nil {
+		log.Printf("[PDF OCR] failed to create request: %v", err)
+		return
+	}
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+
+	client := &http.Client{Timeout: 120 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		log.Printf("[PDF OCR] HTTP request failed: %v", err)
+		return
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		respBytes, _ := io.ReadAll(resp.Body)
+		log.Printf("[PDF OCR] server returned error code %d: %s", resp.StatusCode, string(respBytes))
+		return
+	}
+
+	log.Printf("[PDF OCR] PDF background processing successfully completed for history %s", historyID)
 }
 
 // Download/View attachment
