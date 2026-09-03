@@ -298,6 +298,44 @@ export default function DoctorDashboard() {
 		};
 	}, [token]);
 
+	const getTriageInfo = (p: any) => {
+		const hasAmbulance = ambulanceAlerts.some((a) => a.history_id === p.id);
+		let maxSeverity = 0;
+		if (selectedHistory && selectedHistory.id === p.id && selectedHistory.timeline) {
+			selectedHistory.timeline.forEach((evt: any) => {
+				if (evt.severity && evt.severity > maxSeverity) {
+					maxSeverity = evt.severity;
+				}
+			});
+		}
+
+		if (hasAmbulance || maxSeverity >= 5) {
+			return {
+				code: "RED",
+				label: "RED (Most Critical)",
+				treatment: "Immediate Care Required",
+				badgeBg: "bg-red-600 text-white border-red-700",
+				dotBg: "bg-red-500",
+			};
+		} else if (maxSeverity === 3 || maxSeverity === 4) {
+			return {
+				code: "YELLOW",
+				label: "YELLOW (Less Critical)",
+				treatment: "In-Hospital Treatment Required",
+				badgeBg: "bg-amber-500 text-white border-amber-600",
+				dotBg: "bg-amber-500",
+			};
+		} else {
+			return {
+				code: "GREEN",
+				label: "GREEN (Ambulatory)",
+				treatment: "No Life/Limb Threatening Injury",
+				badgeBg: "bg-emerald-600 text-white border-emerald-700",
+				dotBg: "bg-emerald-500",
+			};
+		}
+	};
+
 	// Tabs/panels
 	const [activeTab, setActiveTab] = useState<"timeline" | "summary" | "prescribe" | "assistant" | "video">("summary");
 
@@ -1536,9 +1574,52 @@ export default function DoctorDashboard() {
 			<div className="flex-1 grid grid-cols-1 lg:grid-cols-[280px_1fr] overflow-hidden min-h-0">
 				{/* Sidebar: Patient List */}
 				<aside className={cn("border-r border-neutral-100 bg-neutral-50/40 p-4 md:p-5 flex flex-col gap-4 z-10", selectedPatientId ? "hidden lg:flex" : "flex")}>
-					<span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-400">
-						Patient Pre-screenings
-					</span>
+					<div className="flex items-center justify-between">
+						<span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-400">
+							Patient Pre-screenings
+						</span>
+					</div>
+
+					{/* Emergency Triage System Reference Card */}
+					<details className="bg-white border border-neutral-200/80 rounded-xl p-3 shadow-xs group transition-all">
+						<summary className="text-[10px] font-bold tracking-[0.12em] uppercase text-neutral-600 cursor-pointer select-none outline-none flex items-center justify-between font-['Space_Grotesk']">
+							<span className="flex items-center gap-1.5">
+								<span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+								Emergency Triage System
+							</span>
+							<span className="text-[9px] text-neutral-400 group-open:rotate-180 transition-transform">▼</span>
+						</summary>
+						<div className="mt-2.5 space-y-1.5 text-[10px]">
+							<div className="p-2 rounded-lg bg-red-50 border border-red-200 text-red-800">
+								<div className="font-bold flex items-center justify-between">
+									<span>🔴 RED - Most Critical</span>
+									<span className="text-[8px] bg-red-600 text-white px-1 rounded uppercase">Immediate</span>
+								</div>
+								<div className="text-[9px] opacity-80 mt-0.5">Immediate Care Required (Ambulance / Critical)</div>
+							</div>
+							<div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+								<div className="font-bold flex items-center justify-between">
+									<span>🟡 YELLOW - Less Critical</span>
+									<span className="text-[8px] bg-amber-500 text-white px-1 rounded uppercase">Urgent</span>
+								</div>
+								<div className="text-[9px] opacity-80 mt-0.5">In-Hospital Treatment Required</div>
+							</div>
+							<div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900">
+								<div className="font-bold flex items-center justify-between">
+									<span>🟢 GREEN - Ambulatory</span>
+									<span className="text-[8px] bg-emerald-600 text-white px-1 rounded uppercase">Stable</span>
+								</div>
+								<div className="text-[9px] opacity-80 mt-0.5">No Life / Limb Threatening Injury</div>
+							</div>
+							<div className="p-2 rounded-lg bg-neutral-900 text-neutral-100">
+								<div className="font-bold flex items-center justify-between">
+									<span>⚫ BLACK - Moribund/Deceased</span>
+									<span className="text-[8px] bg-neutral-700 text-white px-1 rounded uppercase">Expectant</span>
+								</div>
+								<div className="text-[9px] opacity-80 mt-0.5">Unresponsive or Moribund</div>
+							</div>
+						</div>
+					</details>
 
 					<div className="flex-1 overflow-y-auto min-h-0 space-y-2 pr-1 no-scrollbar">
 						{loadingPatients ? (
@@ -1562,6 +1643,7 @@ export default function DoctorDashboard() {
 								{patients.map((p) => {
 									const active = selectedPatientId === p.id;
 									const hasAmbulanceAlert = ambulanceAlerts.some((a) => a.history_id === p.id);
+									const triage = getTriageInfo(p);
 									return (
 										<div
 											key={p.id}
@@ -1577,11 +1659,16 @@ export default function DoctorDashboard() {
 										>
 											<div className="flex items-center justify-between gap-1">
 												<div className="font-semibold text-sm text-neutral-900 truncate">{p.patient_name}</div>
-												{hasAmbulanceAlert && (
-													<span className="bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse shrink-0">
-														🚨 AMBULANCE
+												<div className="flex items-center gap-1 shrink-0">
+													<span className={cn("text-[9px] font-black px-1.5 py-0.5 rounded border uppercase tracking-wider", triage.badgeBg)}>
+														{triage.code}
 													</span>
-												)}
+													{hasAmbulanceAlert && (
+														<span className="bg-red-600 text-white text-[9px] font-black px-1.5 py-0.5 rounded uppercase tracking-wider animate-pulse">
+															🚨 AMBULANCE
+														</span>
+													)}
+												</div>
 											</div>
 											<div className="flex items-center justify-between mt-2 text-[10px]">
 												<span className="font-mono text-neutral-400 uppercase tracking-wider">
