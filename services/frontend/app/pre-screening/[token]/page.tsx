@@ -433,12 +433,50 @@ export default function PatientPreScreening() {
 	const [activeTab, setActiveTab] = useState<"interview" | "dashboard">("interview");
 	const [incomingCallRoomId, setIncomingCallRoomId] = useState<string | null>(null);
 	const [declinedCallRoomId, setDeclinedCallRoomId] = useState<string | null>(null);
-	// Ambulance call state
+	// Ambulance call & GPS location state
 	const [showAmbulanceModal, setShowAmbulanceModal] = useState(false);
 	const [ambulanceLocation, setAmbulanceLocation] = useState("");
 	const [ambulanceContact, setAmbulanceContact] = useState("");
 	const [ambulanceCalling, setAmbulanceCalling] = useState(false);
 	const [ambulanceDispatched, setAmbulanceDispatched] = useState(false);
+	const [fetchingLocation, setFetchingLocation] = useState(false);
+
+	const handleFetchCurrentLocation = () => {
+		if (typeof window === "undefined" || !("geolocation" in navigator)) {
+			showToast("GPS Unavailable", "Browser does not support geolocation.");
+			return;
+		}
+		setFetchingLocation(true);
+		navigator.geolocation.getCurrentPosition(
+			async (position) => {
+				const lat = position.coords.latitude;
+				const lng = position.coords.longitude;
+				try {
+					const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+					if (res.ok) {
+						const data = await res.json();
+						if (data && data.display_name) {
+							setAmbulanceLocation(data.display_name);
+							showToast("GPS Location Detected", "Current address auto-filled from GPS.");
+							setFetchingLocation(false);
+							return;
+						}
+					}
+				} catch (err) {
+					console.error("Reverse geocoding error:", err);
+				}
+				setAmbulanceLocation(`Lat: ${lat.toFixed(5)}, Lng: ${lng.toFixed(5)}`);
+				showToast("GPS Coordinates Detected", `Lat: ${lat.toFixed(4)}, Lng: ${lng.toFixed(4)}`);
+				setFetchingLocation(false);
+			},
+			(error) => {
+				console.error("Geolocation error:", error);
+				showToast("GPS Error", error.message || "Failed to detect current location.");
+				setFetchingLocation(false);
+			},
+			{ enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+		);
+	};
 
 	const handleConfirmAmbulanceCall = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
@@ -1070,68 +1108,102 @@ export default function PatientPreScreening() {
 
 			{/* Emergency Ambulance Confirmation Modal */}
 			{showAmbulanceModal && (
-				<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-					<div className="bg-white border border-neutral-200 rounded-3xl p-6 shadow-2xl max-w-md w-full text-center space-y-5 animate-in fade-in zoom-in-95 duration-200">
-						<div className="relative mx-auto h-16 w-16 flex items-center justify-center rounded-full bg-red-100 text-red-600">
-							<span className="absolute inset-0 rounded-full bg-red-500/20 animate-ping" />
-							<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-								<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-1.1 0-2 .9-2 2v8c0 .6.4 1 1 1h2" />
-								<circle cx="7" cy="17" r="2" />
-								<circle cx="17" cy="17" r="2" />
-								<path d="M10 8V4 M8 6h4" />
-							</svg>
+				<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 backdrop-blur-md p-4">
+					<div className="bg-white border border-neutral-200/90 rounded-2xl p-6 shadow-2xl max-w-md w-full text-center space-y-5 animate-in fade-in zoom-in-95 duration-200 relative overflow-hidden">
+						{/* Subtle top indicator bar */}
+						<div className="absolute top-0 left-0 right-0 h-1.5 bg-red-600 animate-pulse" />
+
+						<div className="flex items-center justify-between border-b border-neutral-100 pb-3">
+							<div className="flex items-center gap-2">
+								<span className="relative flex h-2.5 w-2.5">
+									<span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 animate-ping" />
+									<span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-red-600" />
+								</span>
+								<h3 className="text-sm font-bold font-['Space_Grotesk'] text-neutral-900 uppercase tracking-wider">
+									Emergency Medical Dispatch
+								</h3>
+							</div>
+							<button
+								onClick={() => setShowAmbulanceModal(false)}
+								className="text-neutral-400 hover:text-neutral-900 text-xs p-1"
+							>
+								✕
+							</button>
 						</div>
-						<div>
-							<h3 className="text-xl font-bold font-['Space_Grotesk'] text-red-600">Request Emergency Ambulance?</h3>
-							<p className="text-xs text-neutral-500 mt-1.5 leading-relaxed">
-								This will trigger an immediate emergency alert on your doctor&apos;s dashboard and send dispatch notifications to emergency services.
-							</p>
+
+						<div className="text-left bg-red-50/60 border border-red-200/60 rounded-xl p-3.5 flex items-start gap-3">
+							<div className="h-8 w-8 rounded-full bg-red-600 text-white flex items-center justify-center text-sm shrink-0 shadow-sm">
+								🚨
+							</div>
+							<div className="text-xs text-neutral-700 leading-relaxed">
+								<span className="font-bold text-red-900 block mb-0.5">Immediate Triage &amp; Alert</span>
+								Dispatching an ambulance will immediately alert Dr. {doctorName || "your physician"} on their dashboard with your location and symptoms.
+							</div>
 						</div>
-						<form onSubmit={handleConfirmAmbulanceCall} className="space-y-3 text-left">
+
+						<form onSubmit={handleConfirmAmbulanceCall} className="space-y-4 text-left">
 							<div>
-								<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-									Current Location / Address (Optional)
-								</label>
+								<div className="flex items-center justify-between mb-1">
+									<label className="block text-[10px] font-bold text-neutral-400 uppercase tracking-wider">
+										Current Location / Address
+									</label>
+									<button
+										type="button"
+										onClick={handleFetchCurrentLocation}
+										disabled={fetchingLocation}
+										className="text-[10px] font-bold text-orange-600 hover:text-orange-700 transition-colors flex items-center gap-1 uppercase tracking-wider disabled:opacity-50"
+									>
+										{fetchingLocation ? (
+											<span className="animate-spin">⏳</span>
+										) : (
+											<span>📍</span>
+										)}
+										<span>{fetchingLocation ? "Detecting..." : "Use Current GPS"}</span>
+									</button>
+								</div>
 								<input
 									type="text"
 									value={ambulanceLocation}
 									onChange={(e) => setAmbulanceLocation(e.target.value)}
 									placeholder="e.g. Flat 402, Block B, Green Park Apartments"
-									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-neutral-50 focus:border-red-500 focus:bg-white focus:outline-none"
+									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-white focus:border-neutral-900 focus:outline-none"
 								/>
 							</div>
+
 							<div>
-								<label className="block text-[9px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
-									Contact Phone Number (Optional)
+								<label className="block text-[10px] font-bold text-neutral-400 uppercase tracking-wider mb-1">
+									Contact Phone Number
 								</label>
 								<input
 									type="tel"
 									value={ambulanceContact}
 									onChange={(e) => setAmbulanceContact(e.target.value)}
 									placeholder="e.g. +91 9876543210"
-									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-neutral-50 focus:border-red-500 focus:bg-white focus:outline-none font-mono"
+									className="w-full rounded-xl border border-neutral-200 px-3.5 py-2 text-xs bg-white focus:border-neutral-900 focus:outline-none font-mono text-neutral-900"
 								/>
 							</div>
-							<div className="flex gap-3 pt-2">
+
+							<div className="flex gap-2.5 pt-2">
 								<button
 									type="button"
 									onClick={() => setShowAmbulanceModal(false)}
-									className="flex-1 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 py-3 text-xs font-bold uppercase tracking-wider transition-colors"
+									className="flex-1 rounded-xl border border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors"
 								>
 									Cancel
 								</button>
 								<button
 									type="submit"
 									disabled={ambulanceCalling}
-									className="flex-1 rounded-xl bg-red-600 hover:bg-red-700 text-white py-3 text-xs font-bold uppercase tracking-wider transition-colors shadow-lg shadow-red-600/30 flex items-center justify-center gap-1.5"
+									className="flex-1 rounded-xl bg-red-600 hover:bg-red-700 text-white py-2.5 text-xs font-bold uppercase tracking-wider transition-all shadow-md shadow-red-600/20 flex items-center justify-center gap-1.5 disabled:bg-neutral-300"
 								>
-									{ambulanceCalling ? "Dispatching..." : "🚨 CALL AMBULANCE"}
+									{ambulanceCalling ? "Dispatching..." : "Confirm & Call"}
 								</button>
 							</div>
 						</form>
-						<div className="pt-2 border-t border-neutral-100 text-[10px] text-neutral-400 font-mono">
-							Or call national emergency services directly:{" "}
-							<a href="tel:108" className="text-red-600 font-bold underline ml-1">108 (India)</a>
+
+						<div className="pt-2 border-t border-neutral-100 text-[10px] text-neutral-400 font-mono flex items-center justify-between">
+							<span>National Emergency Services:</span>
+							<a href="tel:108" className="text-red-600 font-bold underline">Dial 108 (India)</a>
 						</div>
 					</div>
 				</div>
@@ -1153,11 +1225,14 @@ export default function PatientPreScreening() {
 					{/* Call Ambulance Header Button */}
 					<button
 						onClick={() => setShowAmbulanceModal(true)}
-						className="bg-red-600 hover:bg-red-700 text-white px-2.5 py-1.5 sm:px-3.5 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all shadow-md shadow-red-600/20 flex items-center gap-1.5 animate-pulse"
+						className="bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0"
 					>
-						<span className="text-xs">🚨</span>
-						<span className="hidden xs:inline">CALL AMBULANCE</span>
-						<span className="xs:hidden">AMBULANCE</span>
+						<span className="relative flex h-2 w-2">
+							<span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 animate-ping" />
+							<span className="relative inline-flex h-2 w-2 rounded-full bg-red-600" />
+						</span>
+						<span className="hidden xs:inline">Call Ambulance</span>
+						<span className="xs:hidden">Ambulance</span>
 					</button>
 
 					{/* Online status indicator */}
@@ -1536,6 +1611,27 @@ export default function PatientPreScreening() {
 								{historyDetails.timeline && historyDetails.timeline.length > 0 && historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal && (
 									<VoiceSignalsCard signal={historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal} />
 								)}
+
+								{/* Emergency Medical Dispatch Card */}
+								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-3 text-left">
+									<div className="flex items-center justify-between">
+										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+											Emergency Dispatch
+										</h3>
+										<span className="text-[9px] font-mono uppercase bg-red-50 text-red-600 px-2 py-0.5 rounded border border-red-100 font-bold">
+											24/7 Response
+										</span>
+									</div>
+									<p className="text-xs text-neutral-500 leading-relaxed">
+										Need urgent medical response or transport? Request an emergency ambulance with automatic GPS location detection.
+									</p>
+									<button
+										onClick={() => setShowAmbulanceModal(true)}
+										className="w-full bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all shadow-sm flex items-center justify-center gap-2"
+									>
+										<span>🚨 Request Emergency Ambulance</span>
+									</button>
+								</div>
 
 								{/* Uploaded Documents List */}
 								{historyDetails.attachments && historyDetails.attachments.length > 0 && (
