@@ -481,6 +481,7 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 		Report            *string       `json:"report,omitempty"`
 		AccessRequests    []interface{} `json:"access_requests"`
 		ActiveCallRoomID  *string       `json:"active_call_room_id,omitempty"`
+		TriageLevel       string        `json:"triage_level"`
 	}
 	history.Timeline = []interface{}{}
 	history.Messages = []interface{}{}
@@ -492,13 +493,18 @@ func GetHistory(w http.ResponseWriter, r *http.Request) {
 	var cond sql.NullString
 	var callRoom sql.NullString
 	var aadhaarID sql.NullString
+	var trgLevel sql.NullString
 	err = DB.QueryRow(`
-		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update, active_call_room_id, aadhaar_id 
+		SELECT id, doctor_id, condition_category, patient_name, patient_token, created_at, last_update, active_call_room_id, aadhaar_id, COALESCE(triage_level, 'GREEN') 
 		FROM histories 
-		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate, &callRoom, &aadhaarID)
+		WHERE id = $1`, id).Scan(&history.ID, &docID, &cond, &history.PatientName, &history.PatientToken, &history.CreatedAt, &history.LastUpdate, &callRoom, &aadhaarID, &trgLevel)
 	if err != nil {
 		http.Error(w, "history not found", http.StatusNotFound)
 		return
+	}
+	history.TriageLevel = trgLevel.String
+	if history.TriageLevel == "" {
+		history.TriageLevel = "GREEN"
 	}
 
 	if docID.Valid {
@@ -864,7 +870,8 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 	rows, err := DB.Query(`
 		SELECT h.id, h.condition_category, h.patient_name, h.last_update, 
 		       COALESCE(ar.status, 'accepted') as access_status, ar.id as request_id,
-		       EXISTS(SELECT 1 FROM reports r WHERE r.health_history_id = h.id) as has_summary
+		       EXISTS(SELECT 1 FROM reports r WHERE r.health_history_id = h.id) as has_summary,
+		       COALESCE(h.triage_level, 'GREEN') as triage_level
 		FROM histories h
 		LEFT JOIN access_requests ar ON ar.health_history_id = h.id AND ar.doctor_id = $1
 		WHERE h.doctor_id = $1 OR ar.doctor_id = $1
@@ -878,10 +885,10 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 
 	var patients []map[string]interface{}
 	for rows.Next() {
-		var id, name, lastUpdate, accessStatus string
+		var id, name, lastUpdate, accessStatus, triageLevel string
 		var cond, reqID sql.NullString
 		var hasSummary bool
-		if err := rows.Scan(&id, &cond, &name, &lastUpdate, &accessStatus, &reqID, &hasSummary); err == nil {
+		if err := rows.Scan(&id, &cond, &name, &lastUpdate, &accessStatus, &reqID, &hasSummary, &triageLevel); err == nil {
 			var rID interface{} = nil
 			if reqID.Valid {
 				rID = reqID.String
@@ -894,6 +901,7 @@ func ListDoctorPatients(w http.ResponseWriter, r *http.Request) {
 				"access_status":      accessStatus,
 				"request_id":         rID,
 				"has_summary":        hasSummary,
+				"triage_level":       triageLevel,
 			})
 		}
 	}
@@ -1619,6 +1627,7 @@ type UpdateHistoryRequest struct {
 	AadhaarID         string  `json:"aadhaar_id"`
 	ConditionCategory string  `json:"condition_category"`
 	ActiveCallRoomID  *string `json:"active_call_room_id"`
+	TriageLevel       string  `json:"triage_level"`
 }
 
 func UpdateHistory(w http.ResponseWriter, r *http.Request) {
@@ -1658,7 +1667,7 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if req.PatientName == "" && req.ConditionCategory == "" && req.AadhaarID == "" && req.ActiveCallRoomID == nil {
+	if req.PatientName == "" && req.ConditionCategory == "" && req.AadhaarID == "" && req.ActiveCallRoomID == nil && req.TriageLevel == "" {
 		http.Error(w, "at least one field is required to update", http.StatusBadRequest)
 		return
 	}
@@ -1689,6 +1698,12 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 		paramIdx++
 	}
 
+	if req.TriageLevel != "" {
+		query += fmt.Sprintf(", triage_level = $%d", paramIdx)
+		params = append(params, strings.ToUpper(req.TriageLevel))
+		paramIdx++
+	}
+
 	if req.AadhaarID != "" {
 		hash := hashAadhaar(req.AadhaarID)
 		query += fmt.Sprintf(", aadhaar_hash = $%d, aadhaar_id = $%d", paramIdx, paramIdx+1)
@@ -1704,6 +1719,17 @@ func UpdateHistory(w http.ResponseWriter, r *http.Request) {
 	if errDB != nil {
 		http.Error(w, "failed to update history: "+errDB.Error(), http.StatusInternalServerError)
 		return
+	}
+
+	if req.TriageLevel != "" {
+		eventPayload := map[string]interface{}{
+			"type":         "triage_updated",
+			"history_id":   id,
+			"triage_level": strings.ToUpper(req.TriageLevel),
+			"timestamp":    time.Now(),
+		}
+		Hub.Broadcast(id, eventPayload)
+		Hub.BroadcastAll(eventPayload)
 	}
 
 	w.WriteHeader(http.StatusOK)

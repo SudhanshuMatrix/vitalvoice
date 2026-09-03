@@ -300,6 +300,7 @@ export default function DoctorDashboard() {
 
 	const getTriageInfo = (p: any) => {
 		const hasAmbulance = ambulanceAlerts.some((a) => a.history_id === p.id);
+		let level = p.triage_level || p.triageLevel;
 		let maxSeverity = 0;
 		if (selectedHistory && selectedHistory.id === p.id && selectedHistory.timeline) {
 			selectedHistory.timeline.forEach((evt: any) => {
@@ -309,7 +310,16 @@ export default function DoctorDashboard() {
 			});
 		}
 
-		if (hasAmbulance || maxSeverity >= 5) {
+		if (hasAmbulance) level = "RED";
+
+		if (!level) {
+			if (maxSeverity >= 5) level = "RED";
+			else if (maxSeverity === 3 || maxSeverity === 4) level = "YELLOW";
+			else level = "GREEN";
+		}
+		level = level.toUpperCase();
+
+		if (level === "RED" || hasAmbulance) {
 			return {
 				code: "RED",
 				label: "RED (Most Critical)",
@@ -317,13 +327,21 @@ export default function DoctorDashboard() {
 				badgeBg: "bg-red-600 text-white border-red-700",
 				dotBg: "bg-red-500",
 			};
-		} else if (maxSeverity === 3 || maxSeverity === 4) {
+		} else if (level === "YELLOW") {
 			return {
 				code: "YELLOW",
 				label: "YELLOW (Less Critical)",
 				treatment: "In-Hospital Treatment Required",
 				badgeBg: "bg-amber-500 text-white border-amber-600",
 				dotBg: "bg-amber-500",
+			};
+		} else if (level === "BLACK") {
+			return {
+				code: "BLACK",
+				label: "BLACK (Moribund)",
+				treatment: "Deceased / Expectant",
+				badgeBg: "bg-neutral-900 text-white border-neutral-950",
+				dotBg: "bg-neutral-900",
 			};
 		} else {
 			return {
@@ -333,6 +351,33 @@ export default function DoctorDashboard() {
 				badgeBg: "bg-emerald-600 text-white border-emerald-700",
 				dotBg: "bg-emerald-500",
 			};
+		}
+	};
+
+	const handleUpdateTriage = async (historyId: string, triageLevel: string) => {
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${historyId}`, {
+				method: "PUT",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${token}`,
+				},
+				body: JSON.stringify({ triage_level: triageLevel }),
+			});
+			if (res.ok) {
+				setPatients((prev) =>
+					prev.map((p) => (p.id === historyId ? { ...p, triage_level: triageLevel } : p))
+				);
+				if (selectedHistory && selectedHistory.id === historyId) {
+					setSelectedHistory((prev: any) => ({ ...prev, triage_level: triageLevel }));
+				}
+				showToast("Triage Updated", `Patient triage set to ${triageLevel}`, "success" as any);
+			} else {
+				showToast("Update Failed", "Could not update triage status.");
+			}
+		} catch (err) {
+			console.error("Error updating triage level:", err);
+			showToast("Network Error", "Failed to reach server.");
 		}
 	};
 
@@ -1842,6 +1887,62 @@ export default function DoctorDashboard() {
 													Updated: {new Date(selectedHistory.last_update).toLocaleDateString()} at {new Date(selectedHistory.last_update).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
 												</span>
 											</span>
+										</div>
+									)}
+
+									{!isEditingPatient && (
+										<div className="flex flex-wrap items-center gap-2 mt-2 pt-2 border-t border-neutral-100">
+											<span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 font-mono">Set Triage:</span>
+											<div className="flex flex-wrap items-center gap-1">
+												<button
+													type="button"
+													onClick={() => handleUpdateTriage(selectedHistory.id, "RED")}
+													className={cn(
+														"px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all border cursor-pointer",
+														getTriageInfo(selectedHistory).code === "RED"
+															? "bg-red-600 text-white border-red-700 shadow-2xs ring-2 ring-red-400/40"
+															: "bg-white text-red-600 border-red-200 hover:bg-red-50"
+													)}
+												>
+													🔴 RED
+												</button>
+												<button
+													type="button"
+													onClick={() => handleUpdateTriage(selectedHistory.id, "YELLOW")}
+													className={cn(
+														"px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all border cursor-pointer",
+														getTriageInfo(selectedHistory).code === "YELLOW"
+															? "bg-amber-500 text-white border-amber-600 shadow-2xs ring-2 ring-amber-400/40"
+															: "bg-white text-amber-600 border-amber-200 hover:bg-amber-50"
+													)}
+												>
+													🟡 YELLOW
+												</button>
+												<button
+													type="button"
+													onClick={() => handleUpdateTriage(selectedHistory.id, "GREEN")}
+													className={cn(
+														"px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all border cursor-pointer",
+														getTriageInfo(selectedHistory).code === "GREEN"
+															? "bg-emerald-600 text-white border-emerald-700 shadow-2xs ring-2 ring-emerald-400/40"
+															: "bg-white text-emerald-600 border-emerald-200 hover:bg-emerald-50"
+													)}
+												>
+													🟢 GREEN
+												</button>
+												<button
+													type="button"
+													onClick={() => handleUpdateTriage(selectedHistory.id, "BLACK")}
+													className={cn(
+														"px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider transition-all border cursor-pointer",
+														getTriageInfo(selectedHistory).code === "BLACK"
+															? "bg-neutral-900 text-white border-neutral-950 shadow-2xs ring-2 ring-neutral-700/40"
+															: "bg-white text-neutral-800 border-neutral-300 hover:bg-neutral-100"
+													)}
+												>
+													⚫ BLACK
+												</button>
+											</div>
 										</div>
 									)}
 								</div>

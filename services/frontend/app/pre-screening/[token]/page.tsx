@@ -478,6 +478,30 @@ export default function PatientPreScreening() {
 		);
 	};
 
+	const handleUpdateTriageLevel = async (triageLevel: string) => {
+		let currentHId = historyId;
+		if (!currentHId) {
+			showToast("Triage Status", "Please complete checkup setup first.");
+			return;
+		}
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/histories/${currentHId}`, {
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ triage_level: triageLevel }),
+			});
+			if (res.ok) {
+				setHistoryDetails((prev: any) => ({ ...prev, triage_level: triageLevel }));
+				showToast("Triage Status Updated", `Condition status set to ${triageLevel}`);
+			} else {
+				showToast("Update Failed", "Could not update triage status.");
+			}
+		} catch (err) {
+			console.error("Error updating triage level:", err);
+			showToast("Network Error", "Failed to reach server.");
+		}
+	};
+
 	const handleConfirmAmbulanceCall = async (e?: React.FormEvent) => {
 		if (e) e.preventDefault();
 		let currentHId = historyId;
@@ -1210,44 +1234,40 @@ export default function PatientPreScreening() {
 			)}
 
 			{/* Top Bar with Language Switcher & Call Ambulance */}
-			<header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm px-4 py-3 sm:px-6 sm:py-4 flex items-center justify-between">
-				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
+			<header className="relative z-40 border-b border-neutral-100 bg-white/90 backdrop-blur-sm px-3 py-2.5 sm:px-6 sm:py-3.5 flex items-center justify-between gap-2">
+				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-xs sm:text-sm font-bold tracking-tight shrink-0">
 					<img
 						src="/images/logo/logo.jpeg"
 						alt="TrueVoice Logo"
-						className="h-5 w-5 rounded object-cover shrink-0"
+						className="h-4.5 w-4.5 sm:h-5 sm:w-5 rounded object-cover shrink-0"
 					/>
-					<span className="text-orange-500 ml-1">TRUE</span>
+					<span className="text-orange-500 ml-0.5">TRUE</span>
 					<span className="text-neutral-900 -ml-1">VOICE</span>
+
+					{/* Online status indicator */}
+					<span className="flex items-center gap-1 ml-1 shrink-0">
+						<span className={cn("h-1.5 w-1.5 rounded-full shrink-0", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
+					</span>
 				</div>
 
-				<div className="flex items-center gap-2 sm:gap-3 shrink-0">
+				<div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
 					{/* Call Ambulance Header Button */}
 					<button
 						onClick={() => setShowAmbulanceModal(true)}
-						className="bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0"
+						className="bg-red-50 hover:bg-red-100 border border-red-200 text-red-600 px-2 py-1 sm:px-3 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1 shrink-0 whitespace-nowrap shadow-2xs"
 					>
-						<span className="relative flex h-2 w-2">
+						<span className="relative flex h-1.5 w-1.5 sm:h-2 sm:w-2 shrink-0">
 							<span className="absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75 animate-ping" />
-							<span className="relative inline-flex h-2 w-2 rounded-full bg-red-600" />
+							<span className="relative inline-flex h-1.5 w-1.5 sm:h-2 sm:w-2 rounded-full bg-red-600" />
 						</span>
-						<span className="hidden xs:inline">Call Ambulance</span>
-						<span className="xs:hidden">Ambulance</span>
+						<span>Ambulance</span>
 					</button>
 
-					{/* Online status indicator */}
-					<div className="flex items-center gap-1.5">
-						<span className={cn("h-1.5 w-1.5 rounded-full shrink-0", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
-						<span className="text-[9px] font-mono uppercase tracking-wider text-neutral-400 hidden md:inline whitespace-nowrap">
-							{isOnline ? t.onlineStatus : t.offlineStatus}
-						</span>
-					</div>
-
-					<div className="flex items-center gap-1.5">
+					<div className="flex items-center shrink-0">
 						<select
 							value={language}
 							onChange={(e) => setLanguage(e.target.value as any)}
-							className="bg-neutral-50 border border-neutral-200 rounded-md px-2 py-1 text-[10px] font-bold text-neutral-600 focus:outline-none focus:ring-1 focus:ring-orange-500 shrink-0"
+							className="bg-neutral-50 border border-neutral-200 rounded-md px-1.5 py-1 text-[9px] sm:text-[10px] font-bold text-neutral-600 focus:outline-none focus:ring-1 focus:ring-orange-500 shrink-0"
 						>
 							<option value="en">ENGLISH (EN)</option>
 							<option value="hi">हिंदी (HINDI)</option>
@@ -1269,11 +1289,11 @@ export default function PatientPreScreening() {
 
 			{/* Tab Switcher (Only if existing history) */}
 			{isExistingHistory && historyDetails && (
-				<div className="relative z-30 bg-white border-b border-neutral-100 px-4 sm:px-6 flex items-center justify-center gap-6">
+				<div className="relative z-30 bg-white border-b border-neutral-100 px-2 sm:px-6 flex items-center justify-center gap-3 sm:gap-6">
 					<button
 						onClick={() => setActiveTab("interview")}
 						className={cn(
-							"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none",
+							"py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none whitespace-nowrap",
 							activeTab === "interview" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
 						)}
 					>
@@ -1282,7 +1302,7 @@ export default function PatientPreScreening() {
 					<button
 						onClick={() => setActiveTab("dashboard")}
 						className={cn(
-							"py-3 text-[10px] font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none",
+							"py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none whitespace-nowrap",
 							activeTab === "dashboard" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
 						)}
 					>
@@ -1293,7 +1313,7 @@ export default function PatientPreScreening() {
 
 			{/* Main Screen */}
 			<div className={cn(
-				"flex-1 flex items-center justify-center p-4 sm:p-6 relative z-10 w-full mx-auto",
+				"flex-1 flex items-center justify-center p-3 sm:p-6 relative z-10 w-full mx-auto",
 				(historyDetails && activeTab === "dashboard") ? "max-w-6xl" : "max-w-2xl"
 			)}>
 				{!started ? (
@@ -1612,6 +1632,71 @@ export default function PatientPreScreening() {
 									<VoiceSignalsCard signal={historyDetails.timeline[historyDetails.timeline.length - 1].voice_signal} />
 								)}
 
+								{/* Patient Condition & Triage Status Card */}
+								{historyDetails && (
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-3 text-left">
+										<div className="flex items-center justify-between">
+											<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+												Self Triage Assessment
+											</h3>
+											<span className={cn(
+												"text-[9px] font-bold uppercase px-2 py-0.5 rounded border tracking-wider",
+												(historyDetails.triage_level && historyDetails.triage_level.toUpperCase() === "RED")
+													? "bg-red-600 text-white border-red-700"
+													: (historyDetails.triage_level && historyDetails.triage_level.toUpperCase() === "YELLOW")
+													? "bg-amber-500 text-white border-amber-600"
+													: "bg-emerald-600 text-white border-emerald-700"
+											)}>
+												{historyDetails.triage_level ? historyDetails.triage_level.toUpperCase() : "GREEN"}
+											</span>
+										</div>
+										<p className="text-xs text-neutral-500 leading-relaxed">
+											How severe do your symptoms feel right now? Updating this immediately alerts your doctor on their dashboard.
+										</p>
+										<div className="grid grid-cols-3 gap-2 pt-1">
+											<button
+												type="button"
+												onClick={() => handleUpdateTriageLevel("GREEN")}
+												className={cn(
+													"p-2 rounded-xl border text-[10px] font-bold uppercase tracking-wider transition-all text-center cursor-pointer",
+													(!historyDetails.triage_level || historyDetails.triage_level.toUpperCase() === "GREEN")
+														? "bg-emerald-50 border-emerald-500 text-emerald-800 ring-2 ring-emerald-500/20"
+														: "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+												)}
+											>
+												🟢 Stable
+											</button>
+											<button
+												type="button"
+												onClick={() => handleUpdateTriageLevel("YELLOW")}
+												className={cn(
+													"p-2 rounded-xl border text-[10px] font-bold uppercase tracking-wider transition-all text-center cursor-pointer",
+													(historyDetails.triage_level && historyDetails.triage_level.toUpperCase() === "YELLOW")
+														? "bg-amber-50 border-amber-500 text-amber-900 ring-2 ring-amber-500/20"
+														: "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+												)}
+											>
+												🟡 Urgent
+											</button>
+											<button
+												type="button"
+												onClick={() => {
+													handleUpdateTriageLevel("RED");
+													setShowAmbulanceModal(true);
+												}}
+												className={cn(
+													"p-2 rounded-xl border text-[10px] font-bold uppercase tracking-wider transition-all text-center cursor-pointer",
+													(historyDetails.triage_level && historyDetails.triage_level.toUpperCase() === "RED")
+														? "bg-red-50 border-red-500 text-red-800 ring-2 ring-red-500/20"
+														: "bg-white border-neutral-200 text-neutral-600 hover:bg-neutral-50"
+												)}
+											>
+												🔴 Critical
+											</button>
+										</div>
+									</div>
+								)}
+
 								{/* Emergency Medical Dispatch Card */}
 								<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-3 text-left">
 									<div className="flex items-center justify-between">
@@ -1663,8 +1748,8 @@ export default function PatientPreScreening() {
 						<div className="w-full max-w-2xl flex flex-col gap-6">
 							<div className="bg-white border border-neutral-200/80 rounded-2xl p-4 sm:p-6 shadow-sm w-full flex flex-col gap-6">
 								{/* Assistant Box */}
-								<div className="bg-neutral-50 rounded-xl p-4 min-h-24 flex items-start gap-3">
-									<span className="relative flex h-2 w-2 mt-1">
+								<div className="bg-neutral-50 rounded-xl p-3.5 sm:p-4 min-h-24 flex items-start gap-3">
+									<span className="relative flex h-2 w-2 mt-1 shrink-0">
 										<span className="absolute inline-flex h-full w-full rounded-full bg-orange-500 opacity-60 tv-pulse-dot" />
 										<span className="relative inline-flex h-2 w-2 rounded-full bg-orange-500" />
 									</span>

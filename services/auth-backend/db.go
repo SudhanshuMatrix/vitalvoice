@@ -215,6 +215,7 @@ func runMigrations() error {
 		`CREATE INDEX IF NOT EXISTS idx_attachments_history ON attachments(health_history_id);`,
 		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS active_call_room_id VARCHAR(50);`,
 		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS aadhaar_id VARCHAR(20);`,
+		`ALTER TABLE histories ADD COLUMN IF NOT EXISTS triage_level VARCHAR(20) DEFAULT 'GREEN';`,
 		`CREATE TABLE IF NOT EXISTS ambulance_calls (
 			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
 			health_history_id UUID NOT NULL REFERENCES histories(id) ON DELETE CASCADE,
