@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { BACKEND_HTTP } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 interface HistoryRecord {
   id: string;
@@ -96,7 +97,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
       setHistories(data);
       setPatientName(data[0]?.patient_name || "Patient");
       setStep("otp");
-      setOtp("123456"); // Pre-fill demo OTP for quick testing
+      setOtp("123456");
     } catch (err: any) {
       setError(err.message || "Failed to process Aadhaar authentication");
     } finally {
@@ -111,7 +112,6 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
       return;
     }
 
-    // Save session
     localStorage.setItem("truevoice_patient_aadhaar", rawAadhaar);
     localStorage.setItem("truevoice_patient_histories", JSON.stringify(histories));
     setStep("verified");
@@ -139,27 +139,27 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
   };
 
   return (
-    <section id={id} className={`w-full ${standalone ? "py-8" : "py-16 border-t border-neutral-100 bg-neutral-50/50"}`}>
-      <div className="max-w-2xl mx-auto px-4 sm:px-6">
-        <div className="bg-white border border-neutral-200/90 rounded-2xl p-6 sm:p-8 shadow-sm relative overflow-hidden">
-          {/* Top Decorative Header */}
-          <div className="flex items-center justify-between pb-6 border-b border-neutral-100 mb-6">
+    <section id={id} className={`w-full ${standalone ? "py-2 sm:py-6" : "py-12 border-t border-neutral-100 bg-neutral-50/50"}`}>
+      <div className="max-w-xl mx-auto px-2 sm:px-4">
+        <div className="bg-white border border-neutral-200/90 rounded-2xl p-5 sm:p-7 shadow-sm relative overflow-hidden">
+          {/* Header */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 sm:pb-5 border-b border-neutral-100 mb-5 gap-3">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
+              <div className="h-9 w-9 sm:h-10 sm:w-10 rounded-xl bg-orange-50 border border-orange-200 flex items-center justify-center shrink-0">
                 <svg className="w-5 h-5 text-orange-600" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                 </svg>
               </div>
               <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold font-['Space_Grotesk'] text-neutral-900">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-bold font-['Space_Grotesk'] text-neutral-900">
                     Patient Aadhaar Portal
                   </h3>
-                  <span className="px-2 py-0.5 text-[9px] font-mono uppercase tracking-wider font-bold rounded bg-orange-100 text-orange-700">
+                  <span className="px-2 py-0.5 text-[9px] font-mono uppercase tracking-wider font-bold rounded bg-orange-100 text-orange-700 whitespace-nowrap">
                     ABHA / UIDAI
                   </span>
                 </div>
-                <p className="text-xs text-neutral-500 mt-0.5">
+                <p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">
                   Secure health access & digital pre-screening records
                 </p>
               </div>
@@ -167,7 +167,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
             {step === "verified" && (
               <button
                 onClick={handleLogout}
-                className="text-xs font-semibold text-neutral-400 hover:text-red-600 transition-colors px-2 py-1 rounded hover:bg-neutral-100 cursor-pointer"
+                className="text-xs font-semibold text-neutral-400 hover:text-red-600 transition-colors px-2 py-1 rounded hover:bg-neutral-100 cursor-pointer self-start sm:self-center"
               >
                 Sign Out
               </button>
@@ -176,38 +176,38 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
 
           {/* STEP 1: Enter Aadhaar */}
           {step === "input" && (
-            <form onSubmit={handleRequestOtp} className="space-y-5">
+            <form onSubmit={handleRequestOtp} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1.5">
+                <label className="block text-[10px] sm:text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1.5">
                   Enter 12-Digit Aadhaar / Unique ID
                 </label>
-                <div className="relative">
+                <div className="relative flex items-center">
                   <input
                     type="text"
                     required
                     value={formatAadhaar(rawAadhaar)}
                     onChange={handleInputChange}
                     placeholder="XXXX XXXX XXXX"
-                    className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-base font-mono tracking-widest bg-neutral-50/50 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
+                    className="w-full rounded-xl border border-neutral-300 pl-3.5 pr-16 py-3 text-sm sm:text-base font-mono tracking-wider bg-neutral-50/50 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
                   />
-                  <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-neutral-400">
+                  <div className="absolute right-3 text-xs font-mono font-bold text-neutral-400 pointer-events-none select-none">
                     {rawAadhaar.length} / 12
                   </div>
                 </div>
               </div>
 
-              {/* Demo Aadhaar Chips for instant testing */}
-              <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-100">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block mb-2">
+              {/* Demo Aadhaar Chips */}
+              <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-100 space-y-1.5">
+                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
                   Demo Test Aadhaar IDs:
                 </span>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {["123456789012", "987654321098", "555566667777"].map((demoId) => (
                     <button
                       key={demoId}
                       type="button"
                       onClick={() => handleDemoSelect(demoId)}
-                      className="px-2.5 py-1 text-xs font-mono rounded-lg bg-white border border-neutral-200 text-neutral-700 hover:border-orange-500 hover:text-orange-600 transition-all shadow-2xs cursor-pointer"
+                      className="px-2.5 py-1 text-[11px] font-mono rounded-lg bg-white border border-neutral-200 text-neutral-800 hover:border-orange-500 hover:text-orange-600 transition-all shadow-2xs cursor-pointer"
                     >
                       {formatAadhaar(demoId)}
                     </button>
@@ -227,7 +227,12 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
               <button
                 type="submit"
                 disabled={loading || rawAadhaar.length !== 12}
-                className="w-full rounded-xl bg-neutral-950 text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-200 disabled:text-neutral-400 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className={cn(
+                  "w-full rounded-xl py-3 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2",
+                  rawAadhaar.length === 12
+                    ? "bg-orange-500 hover:bg-orange-400 text-black shadow-md cursor-pointer"
+                    : "bg-neutral-200 text-neutral-500 cursor-not-allowed border border-neutral-300"
+                )}
               >
                 {loading ? (
                   <>
@@ -251,8 +256,8 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
 
           {/* STEP 2: Enter OTP */}
           {step === "otp" && (
-            <form onSubmit={handleVerifyOtp} className="space-y-5">
-              <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
+            <form onSubmit={handleVerifyOtp} className="space-y-4">
+              <div className="bg-amber-50/60 border border-amber-200/80 rounded-xl p-3 text-xs text-amber-900 flex items-start gap-2">
                 <svg className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M12 6v6m-7.071 9h14.142a2 2 0 001.732-3L13.732 4a2 2 0 00-3.464 0L3.34 18a2 2 0 001.732 3z" />
                 </svg>
@@ -272,7 +277,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                   placeholder="123456"
-                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-center text-xl font-mono tracking-[0.5em] bg-neutral-50/50 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
+                  className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-center text-xl font-mono tracking-[0.4em] bg-neutral-50/50 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
                 />
                 <p className="text-[10px] text-neutral-400 text-center mt-1">
                   Demo code <span className="font-mono font-bold text-neutral-600">123456</span> pre-filled for convenience
@@ -285,7 +290,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                 </div>
               )}
 
-              <div className="flex gap-3">
+              <div className="flex gap-2 sm:gap-3">
                 <button
                   type="button"
                   onClick={() => setStep("input")}
@@ -295,18 +300,18 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 rounded-xl bg-neutral-950 text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-all cursor-pointer"
+                  className="flex-1 rounded-xl bg-neutral-950 text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 transition-all cursor-pointer shadow-sm"
                 >
-                  Verify & Access Profile
+                  Verify & Access
                 </button>
               </div>
             </form>
           )}
 
-          {/* STEP 3: Logged In / Verified Dashboard */}
+          {/* STEP 3: Logged In Dashboard */}
           {step === "verified" && (
-            <div className="space-y-6">
-              <div className="flex items-center justify-between p-4 rounded-xl bg-emerald-50/50 border border-emerald-200">
+            <div className="space-y-5">
+              <div className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200">
                 <div className="flex items-center gap-3">
                   <div className="h-9 w-9 rounded-full bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 font-bold text-sm">
                     {patientName.charAt(0).toUpperCase()}
@@ -318,7 +323,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                     </p>
                   </div>
                 </div>
-                <span className="px-2.5 py-1 text-[10px] font-bold rounded-full bg-emerald-600 text-white uppercase tracking-wider">
+                <span className="px-2.5 py-1 text-[9px] font-bold rounded-full bg-emerald-600 text-white uppercase tracking-wider">
                   Verified Patient
                 </span>
               </div>
@@ -331,7 +336,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                   {histories.map((hist) => (
                     <div
                       key={hist.id}
-                      className="p-4 rounded-xl border border-neutral-200/90 bg-white hover:border-orange-500/60 hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="p-3.5 rounded-xl border border-neutral-200/90 bg-white hover:border-orange-500/60 hover:shadow-xs transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">

@@ -45,7 +45,7 @@ export default function DoctorLogin() {
 	};
 
 	return (
-		<div className="min-h-screen bg-white text-neutral-900 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+		<div className="min-h-screen bg-white text-neutral-900 flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
 			<DotPattern
 				className={cn(
 					"[mask-image:radial-gradient(ellipse_at_center,white_30%,transparent_70%)]",
@@ -56,34 +56,34 @@ export default function DoctorLogin() {
 				cr={0.9}
 			/>
 
-			<div className="w-full max-w-md bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm relative z-10">
+			<div className="w-full max-w-md bg-white border border-neutral-200/90 rounded-2xl p-5 sm:p-8 shadow-sm relative z-10 my-auto">
 				{/* Portal Switcher Tabs */}
-				<div className="flex rounded-xl bg-neutral-100 p-1 mb-6 text-xs font-bold">
-					<span className="flex-1 py-2 text-center rounded-lg bg-white text-neutral-900 shadow-2xs">
+				<div className="flex items-center rounded-xl bg-neutral-100 p-1 mb-6 text-[11px] sm:text-xs font-bold gap-1">
+					<span className="flex-1 py-2 px-1 text-center rounded-lg bg-white text-neutral-900 shadow-xs whitespace-nowrap overflow-hidden text-ellipsis">
 						Clinician Sign In
 					</span>
 					<Link
 						href="/patient-login"
-						className="flex-1 py-2 text-center rounded-lg text-neutral-500 hover:text-neutral-900 transition-colors"
+						className="flex-1 py-2 px-1 text-center rounded-lg text-neutral-500 hover:text-neutral-900 transition-colors whitespace-nowrap overflow-hidden text-ellipsis"
 					>
-						Patient Aadhaar Login
+						Patient Login
 					</Link>
 				</div>
 
-				<div className="flex flex-col items-center mb-8">
-					<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-2">
+				<div className="flex flex-col items-center text-center mb-6">
+					<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-1">
 						<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-orange-500">
 							<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
 						</span>
 						<span className="text-orange-500">TRUE</span>
 						<span className="text-neutral-900 -ml-2">VOICE</span>
 					</div>
-					<h2 className="text-2xl font-bold font-['Space_Grotesk']">Clinician Sign In</h2>
+					<h2 className="text-xl sm:text-2xl font-bold font-['Space_Grotesk']">Clinician Sign In</h2>
 					<p className="text-xs text-neutral-500 mt-1">Access the doctor assistance platform</p>
 				</div>
 
 				{error && (
-					<div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-xs font-semibold">
+					<div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold">
 						{error}
 					</div>
 				)}
@@ -98,8 +98,8 @@ export default function DoctorLogin() {
 							required
 							value={email}
 							onChange={(e) => setEmail(e.target.value)}
-							className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
-							placeholder="doctor@truevoice.com"
+							className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all placeholder:text-neutral-400"
+							placeholder="sudhanshu@truevoice.com"
 						/>
 					</div>
 
@@ -112,14 +112,14 @@ export default function DoctorLogin() {
 							required
 							value={password}
 							onChange={(e) => setPassword(e.target.value)}
-							className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+							className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
 						/>
 					</div>
 
 					<button
 						type="submit"
 						disabled={loading}
-						className="w-full rounded-lg bg-neutral-950 text-white py-2.5 text-[11px] font-bold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors"
+						className="w-full rounded-xl bg-neutral-950 text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors shadow-sm cursor-pointer"
 					>
 						{loading ? "Signing In..." : "Sign In"}
 					</button>
@@ -127,7 +127,7 @@ export default function DoctorLogin() {
 
 				<div className="mt-6 text-center text-xs text-neutral-500">
 					Don't have an account?{" "}
-					<Link href="/signup" className="text-orange-500 hover:underline font-semibold">
+					<Link href="/signup" className="text-orange-500 hover:underline font-bold whitespace-nowrap">
 						Create Profile
 					</Link>
 				</div>

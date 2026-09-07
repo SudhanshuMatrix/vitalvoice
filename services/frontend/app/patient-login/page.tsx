@@ -21,23 +21,24 @@ export default function StandalonePatientLogin() {
       />
 
       {/* Navigation Header */}
-      <header className="sticky top-0 z-50 flex items-center justify-between px-6 md:px-10 py-5 border-b border-neutral-100 bg-white/80 backdrop-blur-md">
+      <header className="sticky top-0 z-50 flex items-center justify-between px-4 sm:px-8 py-3.5 border-b border-neutral-100 bg-white/90 backdrop-blur-md">
         <Link
           href="/"
-          className="flex items-center gap-2 font-['Space_Grotesk'] text-[17px] font-bold tracking-tight"
+          className="flex items-center gap-1.5 font-['Space_Grotesk'] text-[15px] sm:text-[17px] font-bold tracking-tight shrink-0"
         >
           <img
             src="/images/logo/logo.jpeg"
             alt="TrueVoice Logo"
-            className="h-6 w-6 rounded object-cover shrink-0"
+            className="h-5 sm:h-6 w-5 sm:w-6 rounded object-cover shrink-0"
           />
-          <span className="text-orange-500 ml-1">TRUE</span>
+          <span className="text-orange-500 ml-0.5">TRUE</span>
           <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
-        <div className="flex items-center gap-4 text-xs font-bold uppercase tracking-wider">
+        <div className="flex items-center gap-2 sm:gap-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap">
           <Link href="/" className="text-neutral-500 hover:text-neutral-900 transition-colors">
             Home
           </Link>
+          <span className="text-neutral-300">·</span>
           <Link href="/login" className="text-neutral-500 hover:text-neutral-900 transition-colors">
             Doctor Login
           </Link>
@@ -45,15 +46,15 @@ export default function StandalonePatientLogin() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 relative z-10">
+      <main className="flex-1 flex flex-col items-center justify-center p-3 sm:p-6 relative z-10 my-auto">
         <div className="w-full max-w-xl">
           <PatientPortal standalone id="patient-portal-standalone" />
         </div>
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-neutral-100 px-6 py-4 relative z-10 bg-white/80 backdrop-blur-xs text-center">
-        <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400">
+      <footer className="border-t border-neutral-100 px-4 py-3 relative z-10 bg-white/80 backdrop-blur-xs text-center shrink-0">
+        <p className="text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400">
           TrueVoice Patient Portal · Powered by ABHA / UIDAI Simulation
         </p>
       </footer>

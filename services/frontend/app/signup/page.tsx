@@ -23,7 +23,6 @@ export default function DoctorSignup() {
 		setError(null);
 		setLoading(true);
 
-		// Split conditions CSV
 		const conditionsArray = conditions
 			.split(",")
 			.map((c) => c.trim())
@@ -62,7 +61,7 @@ export default function DoctorSignup() {
 	};
 
 	return (
-		<div className="min-h-screen bg-white text-neutral-900 flex flex-col items-center justify-center p-6 relative overflow-hidden">
+		<div className="min-h-screen bg-white text-neutral-900 flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden">
 			<DotPattern
 				className={cn(
 					"[mask-image:radial-gradient(ellipse_at_center,white_30%,transparent_70%)]",
@@ -73,27 +72,27 @@ export default function DoctorSignup() {
 				cr={0.9}
 			/>
 
-			<div className="w-full max-w-lg bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm relative z-10 my-8">
-				<div className="flex flex-col items-center mb-6">
-					<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-2">
+			<div className="w-full max-w-lg bg-white border border-neutral-200/90 rounded-2xl p-5 sm:p-8 shadow-sm relative z-10 my-6">
+				<div className="flex flex-col items-center text-center mb-6">
+					<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-1">
 						<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-orange-500">
 							<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
 						</span>
 						<span className="text-orange-500">TRUE</span>
 						<span className="text-neutral-900 -ml-2">VOICE</span>
 					</div>
-					<h2 className="text-2xl font-bold font-['Space_Grotesk']">Create Clinician Profile</h2>
+					<h2 className="text-xl sm:text-2xl font-bold font-['Space_Grotesk']">Create Clinician Profile</h2>
 					<p className="text-xs text-neutral-500 mt-1">Register as a healthcare provider</p>
 				</div>
 
 				{error && (
-					<div className="mb-4 p-3 bg-red-50 text-red-600 rounded-lg text-xs font-semibold">
+					<div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-600 rounded-xl text-xs font-semibold">
 						{error}
 					</div>
 				)}
 
-				<form onSubmit={handleSignup} className="space-y-4">
-					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+				<form onSubmit={handleSignup} className="space-y-3.5">
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 						<div>
 							<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
 								Email Address
@@ -103,7 +102,7 @@ export default function DoctorSignup() {
 								required
 								value={email}
 								onChange={(e) => setEmail(e.target.value)}
-								className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+								className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all placeholder:text-neutral-400"
 								placeholder="doctor@truevoice.com"
 							/>
 						</div>
@@ -117,12 +116,12 @@ export default function DoctorSignup() {
 								required
 								value={password}
 								onChange={(e) => setPassword(e.target.value)}
-								className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+								className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
 							/>
 						</div>
 					</div>
 
-					<div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+					<div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
 						<div>
 							<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
 								Doctor Full Name
@@ -132,7 +131,7 @@ export default function DoctorSignup() {
 								required
 								value={name}
 								onChange={(e) => setName(e.target.value)}
-								className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+								className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
 								placeholder="Dr. Sharma"
 							/>
 						</div>
@@ -146,7 +145,7 @@ export default function DoctorSignup() {
 								required
 								value={specialty}
 								onChange={(e) => setSpecialty(e.target.value)}
-								className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+								className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
 								placeholder="Cardiology, Respiratory, GP"
 							/>
 						</div>
@@ -161,7 +160,7 @@ export default function DoctorSignup() {
 							required
 							value={conditions}
 							onChange={(e) => setConditions(e.target.value)}
-							className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none"
+							className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
 							placeholder="Fever, Thyroid, Knee, Cough"
 						/>
 					</div>
@@ -175,7 +174,7 @@ export default function DoctorSignup() {
 							rows={3}
 							value={bio}
 							onChange={(e) => setBio(e.target.value)}
-							className="w-full rounded-lg border border-neutral-200 px-3.5 py-2 text-sm focus:border-neutral-900 focus:outline-none resize-none"
+							className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none resize-none transition-all"
 							placeholder="Describe your credentials, years of experience, and clinical focus..."
 						/>
 					</div>
@@ -183,7 +182,7 @@ export default function DoctorSignup() {
 					<button
 						type="submit"
 						disabled={loading}
-						className="w-full rounded-lg bg-neutral-950 text-white py-2.5 text-[11px] font-bold uppercase tracking-widest hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors"
+						className="w-full rounded-xl bg-neutral-950 text-white py-3 text-xs font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors shadow-sm cursor-pointer mt-2"
 					>
 						{loading ? "Creating Profile..." : "Register & Start"}
 					</button>
@@ -191,7 +190,7 @@ export default function DoctorSignup() {
 
 				<div className="mt-6 text-center text-xs text-neutral-500">
 					Already have an account?{" "}
-					<Link href="/login" className="text-orange-500 hover:underline font-semibold">
+					<Link href="/login" className="text-orange-500 hover:underline font-bold whitespace-nowrap">
 						Sign In
 					</Link>
 				</div>
