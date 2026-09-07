@@ -29,6 +29,7 @@ export default function OnlineClinicianPage() {
   const [hasCamera, setHasCamera] = useState(false);
   const [lowInternet, setLowInternet] = useState(false);
   const [captionsOn, setCaptionsOn] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState("hi");
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const captureRef = useRef<AudioCaptureHandle | null>(null);
@@ -233,6 +234,8 @@ export default function OnlineClinicianPage() {
             camAvailable={hasCamera}
             lowInternet={lowInternet}
             captionsOn={captionsOn}
+            selectedLanguage={selectedLanguage}
+            onSelectLanguage={setSelectedLanguage}
             participantCount={call.participantCount}
             maxParticipants={4}
             events={events}

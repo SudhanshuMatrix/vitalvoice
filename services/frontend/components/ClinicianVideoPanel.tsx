@@ -20,6 +20,7 @@ type Props = {
   camAvailable: boolean;
   lowInternet?: boolean;
   captionsOn?: boolean;
+  selectedLanguage?: string;
   participantCount?: number;
   maxParticipants?: number;
   events?: DashboardEvent[];
@@ -27,6 +28,7 @@ type Props = {
   onToggleCam: () => void;
   onToggleLowInternet?: () => void;
   onToggleCaptions?: () => void;
+  onSelectLanguage?: (code: string) => void;
   onInvite?: () => void;
 };
 
@@ -42,6 +44,7 @@ export default function ClinicianVideoPanel({
   camAvailable,
   lowInternet = false,
   captionsOn = false,
+  selectedLanguage = "hi",
   participantCount = 1,
   maxParticipants = 4,
   events = [],
@@ -49,6 +52,7 @@ export default function ClinicianVideoPanel({
   onToggleCam,
   onToggleLowInternet,
   onToggleCaptions,
+  onSelectLanguage,
   onInvite,
 }: Props) {
   const statusLabel = lowInternet
@@ -122,8 +126,8 @@ export default function ClinicianVideoPanel({
           </div>
         )}
 
-        {/* Caption Overlay */}
-        <CaptionOverlay enabled={!!captionsOn} events={events} />
+        {/* Caption Overlay with selected language */}
+        <CaptionOverlay enabled={!!captionsOn} events={events} targetLanguage={selectedLanguage} />
       </div>
 
       <div className="flex justify-center pt-0.5">
@@ -133,12 +137,14 @@ export default function ClinicianVideoPanel({
           camAvailable={camAvailable}
           lowInternet={lowInternet}
           captionsOn={captionsOn}
+          selectedLanguage={selectedLanguage}
           participantCount={participantCount}
           maxParticipants={maxParticipants}
           onToggleMic={onToggleMic}
           onToggleCam={onToggleCam}
           onToggleLowInternet={onToggleLowInternet}
           onToggleCaptions={onToggleCaptions}
+          onSelectLanguage={onSelectLanguage}
           onInvite={onInvite}
           showLeave={false}
           compact

@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import LanguageSelector from "./LanguageSelector";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -9,12 +10,14 @@ type Props = {
   camAvailable: boolean;
   lowInternet?: boolean;
   captionsOn?: boolean;
+  selectedLanguage?: string;
   participantCount?: number;
   maxParticipants?: number;
   onToggleMic: () => void;
   onToggleCam: () => void;
   onToggleLowInternet?: () => void;
   onToggleCaptions?: () => void;
+  onSelectLanguage?: (code: string) => void;
   onInvite?: () => void;
   onLeave?: () => void;
   leaveLabel?: string;
@@ -29,12 +32,14 @@ export default function MeetingControls({
   camAvailable,
   lowInternet = false,
   captionsOn = false,
+  selectedLanguage = "hi",
   participantCount = 1,
   maxParticipants = 4,
   onToggleMic,
   onToggleCam,
   onToggleLowInternet,
   onToggleCaptions,
+  onSelectLanguage,
   onInvite,
   onLeave,
   leaveLabel = "Leave",
@@ -89,7 +94,7 @@ export default function MeetingControls({
           aria-pressed={captionsOn}
           title={captionsOn ? "Turn off captions" : "Turn on captions"}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all select-none",
+            "inline-flex items-center gap-1.5 rounded-full font-mono text-[10px] font-bold uppercase tracking-wider transition-all select-none cursor-pointer",
             size,
             captionsOn
               ? "bg-orange-500 text-black shadow-[0_0_12px_rgba(249,115,22,0.4)] hover:bg-orange-400"
@@ -103,6 +108,15 @@ export default function MeetingControls({
         </button>
       )}
 
+      {/* Language Selector */}
+      {onSelectLanguage && (
+        <LanguageSelector
+          selectedLanguage={selectedLanguage}
+          onSelectLanguage={onSelectLanguage}
+          compact={compact}
+        />
+      )}
+
       {/* Invite button */}
       {onInvite && (
         <button
@@ -110,7 +124,7 @@ export default function MeetingControls({
           onClick={onInvite}
           title={participantCount >= maxParticipants ? "Call is full (4/4)" : "Invite people to this call"}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all select-none",
+            "inline-flex items-center gap-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider transition-all select-none cursor-pointer",
             size,
             participantCount >= maxParticipants
               ? "bg-neutral-800 text-neutral-400 cursor-default"
@@ -143,7 +157,7 @@ export default function MeetingControls({
           type="button"
           onClick={onLeave}
           className={cn(
-            "inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-[10px] font-bold uppercase tracking-wider text-white hover:bg-red-500 transition-colors select-none",
+            "inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3.5 text-[10px] font-bold uppercase tracking-wider text-white hover:bg-red-500 transition-colors select-none cursor-pointer",
             compact ? "h-9" : "h-11"
           )}
         >
@@ -178,7 +192,7 @@ function PillButton({
       title={title}
       aria-pressed={active}
       className={cn(
-        "inline-flex items-center justify-center rounded-full transition-colors select-none",
+        "inline-flex items-center justify-center rounded-full transition-colors select-none cursor-pointer",
         sizeClass,
         disabled
           ? "bg-neutral-800 text-neutral-600 cursor-not-allowed"

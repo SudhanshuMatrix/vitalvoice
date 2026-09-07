@@ -27,6 +27,7 @@ export default function OnlinePatientPage() {
   const [hasCamera, setHasCamera] = useState(false);
   const [lowInternet, setLowInternet] = useState(false);
   const [captionsOn, setCaptionsOn] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState("hi");
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const captureRef = useRef<AudioCaptureHandle | null>(null);
@@ -261,6 +262,7 @@ export default function OnlinePatientPage() {
           micOn={micOn}
           lowInternet={lowInternet}
           captionsOn={captionsOn}
+          targetLanguage={selectedLanguage}
           events={events}
           waitingMessage={`Waiting for clinician to join (Room ${roomId})...`}
           className="w-full h-full max-w-7xl mx-auto"
@@ -275,6 +277,8 @@ export default function OnlinePatientPage() {
           camAvailable={hasCamera}
           lowInternet={lowInternet}
           captionsOn={captionsOn}
+          selectedLanguage={selectedLanguage}
+          onSelectLanguage={setSelectedLanguage}
           participantCount={call.participantCount}
           maxParticipants={4}
           onToggleMic={toggleMic}

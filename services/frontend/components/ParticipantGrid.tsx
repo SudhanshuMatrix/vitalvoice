@@ -16,6 +16,7 @@ type Props = {
   micOn: boolean;
   lowInternet?: boolean;
   captionsOn?: boolean;
+  targetLanguage?: string;
   events?: DashboardEvent[];
   waitingMessage?: string;
   className?: string;
@@ -30,12 +31,11 @@ export default function ParticipantGrid({
   micOn,
   lowInternet = false,
   captionsOn = false,
+  targetLanguage = "hi",
   events = [],
   waitingMessage = "Waiting for participants to join...",
   className,
 }: Props) {
-  // Construct list of active tiles
-  // 1. Self stream tile
   const tiles: { id: string; label: string; stream: MediaStream | null; isSelf: boolean; accent: "orange" | "neutral" }[] = [
     {
       id: "self",
@@ -46,7 +46,6 @@ export default function ParticipantGrid({
     },
   ];
 
-  // 2. Add remote streams
   if (peerPresent) {
     if (remoteStreams.length > 0) {
       remoteStreams.forEach((rs, idx) => {
@@ -59,7 +58,6 @@ export default function ParticipantGrid({
         });
       });
     } else {
-      // Fallback single remote stream
       tiles.push({
         id: "remote-primary",
         label: "Remote Participant",
@@ -72,7 +70,6 @@ export default function ParticipantGrid({
 
   const total = tiles.length;
 
-  // Grid layout class based on participant count
   let gridLayoutClass = "grid-cols-1 grid-rows-1";
   if (total === 2) {
     gridLayoutClass = "grid-cols-1 sm:grid-cols-2 grid-rows-2 sm:grid-rows-1";
@@ -89,7 +86,6 @@ export default function ParticipantGrid({
         className
       )}
     >
-      {/* Participant Video Grid Container */}
       <div
         className={cn(
           "w-full h-full min-h-0 min-w-0 grid gap-2 sm:gap-3 items-stretch justify-stretch overflow-hidden",
@@ -119,7 +115,6 @@ export default function ParticipantGrid({
         ))}
       </div>
 
-      {/* Waiting overlay if alone in room */}
       {!peerPresent && (
         <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 px-4 py-1.5 z-10 shadow-lg">
           <span className="h-1.5 w-1.5 rounded-full bg-orange-400 tv-pulse-dot" />
@@ -129,8 +124,8 @@ export default function ParticipantGrid({
         </div>
       )}
 
-      {/* Captions Overlay at bottom of video container */}
-      <CaptionOverlay enabled={!!captionsOn} events={events} />
+      {/* Captions Overlay passing targetLanguage */}
+      <CaptionOverlay enabled={!!captionsOn} events={events} targetLanguage={targetLanguage} />
     </div>
   );
 }
