@@ -28,7 +28,7 @@ export default function NavBar() {
 
       {/* Desktop Menu */}
       <div className="hidden md:flex items-center gap-8 text-[11px] uppercase tracking-widest font-bold text-gray-500">
-        <a href="#patient-portal" className="hover:text-orange-500 transition-colors">Patient Portal</a>
+        <Link href="/#patient-portal" className="hover:text-orange-500 transition-colors">Patient Portal</Link>
         <Link href="/login" className="hover:text-orange-500 transition-colors">Doctor Portal</Link>
         {showInstallBtn && (
           <button
@@ -60,13 +60,13 @@ export default function NavBar() {
       {/* Mobile Dropdown Menu */}
       {isOpen && (
         <div className="absolute top-20 left-0 right-0 bg-white border-b border-gray-100 shadow-lg md:hidden flex flex-col px-6 py-4 gap-2 text-[11px] uppercase tracking-widest font-bold text-gray-500 z-40 animate-in fade-in slide-in-from-top-2 duration-200">
-          <a 
-            href="#patient-portal" 
+          <Link 
+            href="/#patient-portal" 
             onClick={() => setIsOpen(false)}
             className="hover:text-orange-500 transition-colors py-3 border-b border-neutral-50"
           >
             Patient Portal
-          </a>
+          </Link>
           <Link 
             href="/login" 
             onClick={() => setIsOpen(false)}

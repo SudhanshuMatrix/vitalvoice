@@ -95,3 +95,5 @@ class RoomCreateResponse(BaseModel):
 class RoomExistsResponse(BaseModel):
     exists: bool
     created_at_ms: int | None = None
+    active_participants: int | None = None
+    is_full: bool | None = None

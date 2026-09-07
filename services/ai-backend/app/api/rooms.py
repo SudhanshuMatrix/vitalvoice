@@ -16,5 +16,10 @@ def create_room() -> RoomCreateResponse:
 def get_room(room_id: str) -> RoomExistsResponse:
     room = rooms.get(room_id)
     if room is None:
-        return RoomExistsResponse(exists=False, created_at_ms=None)
-    return RoomExistsResponse(exists=True, created_at_ms=room.created_at_ms)
+        return RoomExistsResponse(exists=False, created_at_ms=None, active_participants=0, is_full=False)
+    return RoomExistsResponse(
+        exists=True,
+        created_at_ms=room.created_at_ms,
+        active_participants=room.active_peer_count(),
+        is_full=room.is_full(4)
+    )

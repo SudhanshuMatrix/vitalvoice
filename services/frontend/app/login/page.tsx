@@ -57,6 +57,19 @@ export default function DoctorLogin() {
 			/>
 
 			<div className="w-full max-w-md bg-white border border-neutral-200/80 rounded-2xl p-8 shadow-sm relative z-10">
+				{/* Portal Switcher Tabs */}
+				<div className="flex rounded-xl bg-neutral-100 p-1 mb-6 text-xs font-bold">
+					<span className="flex-1 py-2 text-center rounded-lg bg-white text-neutral-900 shadow-2xs">
+						Clinician Sign In
+					</span>
+					<Link
+						href="/patient-login"
+						className="flex-1 py-2 text-center rounded-lg text-neutral-500 hover:text-neutral-900 transition-colors"
+					>
+						Patient Aadhaar Login
+					</Link>
+				</div>
+
 				<div className="flex flex-col items-center mb-8">
 					<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-2">
 						<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-orange-500">

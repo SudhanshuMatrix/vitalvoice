@@ -3,11 +3,15 @@
 import React from "react";
 import VideoTile from "./VideoTile";
 import MeetingControls from "./MeetingControls";
+import CaptionOverlay from "./CaptionOverlay";
+import { RemotePeerStream } from "@/lib/useVideoCall";
+import { DashboardEvent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 type Props = {
   selfStream: MediaStream | null;
   peerStream: MediaStream | null;
+  remoteStreams?: RemotePeerStream[];
   peerPresent: boolean;
   signalingConnected: boolean;
   peerConnected: boolean;
@@ -15,14 +19,21 @@ type Props = {
   camOn: boolean;
   camAvailable: boolean;
   lowInternet?: boolean;
+  captionsOn?: boolean;
+  participantCount?: number;
+  maxParticipants?: number;
+  events?: DashboardEvent[];
   onToggleMic: () => void;
   onToggleCam: () => void;
   onToggleLowInternet?: () => void;
+  onToggleCaptions?: () => void;
+  onInvite?: () => void;
 };
 
 export default function ClinicianVideoPanel({
   selfStream,
   peerStream,
+  remoteStreams = [],
   peerPresent,
   signalingConnected,
   peerConnected,
@@ -30,9 +41,15 @@ export default function ClinicianVideoPanel({
   camOn,
   camAvailable,
   lowInternet = false,
+  captionsOn = false,
+  participantCount = 1,
+  maxParticipants = 4,
+  events = [],
   onToggleMic,
   onToggleCam,
   onToggleLowInternet,
+  onToggleCaptions,
+  onInvite,
 }: Props) {
   const statusLabel = lowInternet
     ? "Voice Mode"
@@ -53,7 +70,7 @@ export default function ClinicianVideoPanel({
     : "amber";
 
   return (
-    <div className="px-4 pt-4 pb-3 flex flex-col gap-3">
+    <div className="px-4 pt-3 pb-3 flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
         <div className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-500">
           Patient · {lowInternet ? "voice call" : "live video"}
@@ -68,12 +85,12 @@ export default function ClinicianVideoPanel({
             )}
           />
           <span className="text-[9px] font-mono uppercase tracking-[0.2em] text-neutral-500">
-            {statusLabel}
+            {statusLabel} ({participantCount}/{maxParticipants})
           </span>
         </div>
       </div>
 
-      <div className="relative aspect-video w-full">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl bg-black border border-neutral-800">
         <VideoTile
           stream={peerPresent && !lowInternet ? peerStream : null}
           label="Patient"
@@ -90,7 +107,7 @@ export default function ClinicianVideoPanel({
 
         {/* Self-view PIP */}
         {!lowInternet && (
-          <div className="pointer-events-none absolute bottom-2 right-2 w-[34%] min-w-[72px] max-w-[120px] aspect-video">
+          <div className="pointer-events-none absolute bottom-2 right-2 w-[32%] min-w-[64px] max-w-[110px] aspect-video z-10">
             <VideoTile
               stream={selfStream}
               label="You"
@@ -100,21 +117,29 @@ export default function ClinicianVideoPanel({
               micOff={!micOn}
               accent="neutral"
               compact
-              className="h-full w-full ring-1 ring-black/20"
+              className="h-full w-full ring-1 ring-black/30 shadow-lg"
             />
           </div>
         )}
+
+        {/* Caption Overlay */}
+        <CaptionOverlay enabled={!!captionsOn} events={events} />
       </div>
 
-      <div className="flex justify-center pt-1">
+      <div className="flex justify-center pt-0.5">
         <MeetingControls
           micOn={micOn}
           camOn={camOn}
           camAvailable={camAvailable}
           lowInternet={lowInternet}
+          captionsOn={captionsOn}
+          participantCount={participantCount}
+          maxParticipants={maxParticipants}
           onToggleMic={onToggleMic}
           onToggleCam={onToggleCam}
           onToggleLowInternet={onToggleLowInternet}
+          onToggleCaptions={onToggleCaptions}
+          onInvite={onInvite}
           showLeave={false}
           compact
           className="bg-neutral-900/90 border-neutral-800"

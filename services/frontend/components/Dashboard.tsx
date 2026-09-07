@@ -18,12 +18,7 @@ type Props = {
   startedAtMs?: number | null;
   localStream?: MediaStream | null;
   onEndConsultation: () => void;
-  /**
-   * Optional slot rendered at the top of the right rail (above the flag stack).
-   * Used by telehealth to show the peer video tile + controls.
-   */
   topRightSlot?: React.ReactNode;
-  /** Extra status pips rendered in the header next to Mic/STT/Biomarkers. */
   headerStatusSlot?: React.ReactNode;
 };
 
@@ -86,7 +81,6 @@ export default function Dashboard({
     [events]
   );
 
-  // Detect a newly-arrived flag to trigger the viewport-wide scan.
   const [flagFireKey, setFlagFireKey] = useState(0);
   const lastSeenFlagId = useRef<string | null>(null);
   useEffect(() => {
@@ -97,7 +91,6 @@ export default function Dashboard({
     }
   }, [flags]);
 
-  // Connection health — derived from event recency.
   const lastTranscriptTs = useMemo(() => {
     let last = 0;
     for (const e of events) {
@@ -126,10 +119,9 @@ export default function Dashboard({
 
   const sessionMs = startedAtMs ? now - startedAtMs : 0;
   const sttActive = sessionMs - lastTranscriptTs < 10_000 && lastTranscriptTs > 0;
-  const bmActive = sessionMs - lastBiomarkerTs < 20_000 && lastBiomarkerTs > 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-neutral-900 relative overflow-hidden">
+    <div className="h-[100dvh] max-h-[100dvh] w-screen flex flex-col bg-white text-neutral-900 relative overflow-hidden select-none">
       {/* Background texture */}
       <DotPattern
         className={cn(
@@ -141,7 +133,7 @@ export default function Dashboard({
         cr={0.8}
       />
 
-      {/* Viewport-wide red scan when a new flag fires */}
+      {/* Flag animation scanner */}
       <AnimatePresence>
         {flagFireKey > 0 && (
           <motion.div
@@ -164,10 +156,10 @@ export default function Dashboard({
         )}
       </AnimatePresence>
 
-      {/* Top bar */}
-      <header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm">
-        <div className="flex items-center justify-between px-6 md:px-8 py-3.5">
-          <div className="flex items-center gap-5">
+      {/* Header */}
+      <header className="relative z-40 border-b border-neutral-100 bg-white/80 backdrop-blur-sm shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-8 py-3">
+          <div className="flex items-center gap-4">
             <Link
               href="/"
               className="flex items-center gap-2 font-['Space_Grotesk'] text-[15px] font-bold tracking-tight"
@@ -191,13 +183,13 @@ export default function Dashboard({
             </div>
           </div>
 
-          <div className="flex items-center gap-5">
+          <div className="flex items-center gap-4">
             <div className="hidden md:flex items-center gap-4">
               <StatusPip label="Mic" active={!!localStream} />
               <StatusPip label="STT" active={sttActive} tone={sttActive ? "emerald" : "amber"} />
               {headerStatusSlot}
             </div>
-            <div className="hidden md:flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1">
+            <div className="hidden sm:flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-1">
               <span className="relative flex h-1.5 w-1.5">
                 <span className="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-60 tv-pulse-dot" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-red-500" />
@@ -208,29 +200,20 @@ export default function Dashboard({
             </div>
             <button
               onClick={onEndConsultation}
-              className="inline-flex items-center gap-2 rounded-[8px] bg-neutral-950 text-white px-4 py-2 text-[10px] font-bold uppercase tracking-[0.22em] hover:bg-neutral-800 transition-colors"
+              className="inline-flex items-center gap-2 rounded-[8px] bg-neutral-950 text-white px-3.5 py-1.5 sm:py-2 text-[10px] font-bold uppercase tracking-[0.22em] hover:bg-neutral-800 transition-colors"
             >
-              End consultation
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                <path
-                  d="M3 6h6m0 0L6 3m3 3L6 9"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              End call
             </button>
           </div>
         </div>
       </header>
 
-      {/* Main grid */}
-      <main className="relative flex-1 grid grid-cols-[300px_1fr_380px] min-h-0">
-        {/* LEFT RAIL — mic + concordance + biomarkers */}
-        <aside className="border-r border-neutral-100 bg-neutral-50/50 px-5 py-6 flex flex-col gap-6 overflow-y-auto">
+      {/* Main Grid (Strictly zero scrolling layout constraints) */}
+      <main className="relative flex-1 grid grid-cols-1 lg:grid-cols-[260px_1fr_340px] xl:grid-cols-[280px_1fr_360px] min-h-0 min-w-0 overflow-hidden">
+        {/* LEFT RAIL */}
+        <aside className="hidden lg:flex border-r border-neutral-100 bg-neutral-50/50 px-4 py-5 flex-col gap-5 overflow-y-auto min-h-0">
           <section>
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-2">
               <span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-500">
                 Mic · ambient capture
               </span>
@@ -239,56 +222,45 @@ export default function Dashboard({
               </span>
             </div>
             <MicMeter stream={localStream ?? null} />
-            <div className="mt-2 flex items-center justify-between text-[9px] font-mono text-neutral-400 uppercase tracking-[0.2em]">
-              <span>40 ms frames</span>
-              <span>pcm16 · mono</span>
-            </div>
           </section>
-
-
         </aside>
 
-        {/* CENTER — conversation */}
-        <section className="min-w-0 bg-white border-r border-neutral-100">
+        {/* CENTER — Transcript & Speech */}
+        <section className="min-w-0 min-h-0 bg-white border-r border-neutral-100 flex flex-col overflow-hidden">
           <TranscriptLane events={events} />
         </section>
 
-        {/* RIGHT RAIL — optional video panel + flag stack */}
-        <aside className="bg-neutral-50/50 flex flex-col min-h-0">
+        {/* RIGHT RAIL — Video & Flags */}
+        <aside className="bg-neutral-50/50 flex flex-col min-h-0 min-w-0 overflow-hidden">
           {topRightSlot && (
             <div className="flex-none border-b border-neutral-100 bg-white">
               {topRightSlot}
             </div>
           )}
           <div className="flex-1 min-h-0 overflow-y-auto">
-            <header className="sticky top-0 z-10 bg-neutral-50/90 backdrop-blur-sm border-b border-neutral-100 px-5 py-4">
+            <header className="sticky top-0 z-10 bg-neutral-50/90 backdrop-blur-sm border-b border-neutral-100 px-4 py-3">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="text-[10px] font-bold tracking-[0.25em] uppercase text-orange-500">
                     · Concordance gaps
                   </div>
-                  <div className="mt-1 font-['Space_Grotesk'] text-xl font-bold tracking-tight">
+                  <div className="mt-0.5 font-['Space_Grotesk'] text-lg font-bold tracking-tight">
                     {flags.length === 0 ? (
                       <span className="text-neutral-400">Aligned</span>
                     ) : (
                       <span className="tabular-nums">
                         {flags.length}{" "}
-                        <span className="text-neutral-400 text-base font-medium">
+                        <span className="text-neutral-400 text-sm font-medium">
                           gap{flags.length === 1 ? "" : "s"}
                         </span>
                       </span>
                     )}
                   </div>
                 </div>
-                <div className="text-[9px] font-mono text-neutral-400 uppercase tracking-[0.2em] text-right leading-tight">
-                  claude
-                  <br />
-                  haiku 4.5
-                </div>
               </div>
             </header>
 
-            <div className="p-4 flex flex-col gap-4">
+            <div className="p-3 flex flex-col gap-3">
               {flags.length === 0 ? (
                 <EmptyFlagState />
               ) : (
@@ -306,19 +278,15 @@ export default function Dashboard({
         </aside>
       </main>
 
-      {/* Bottom telemetry strip */}
-      <footer className="relative z-30 border-t border-neutral-100 bg-white/80 backdrop-blur-sm px-6 md:px-8 py-2 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.22em] text-neutral-400">
+      {/* Footer telemetry */}
+      <footer className="relative z-30 border-t border-neutral-100 bg-white/80 backdrop-blur-sm px-4 sm:px-8 py-1.5 flex items-center justify-between text-[9px] font-mono uppercase tracking-[0.22em] text-neutral-400 shrink-0">
         <div className="flex items-center gap-4">
           <span>mic → 16 khz pcm</span>
           <span className="text-neutral-200">/</span>
-          <span>stt · audio ingress</span>
+          <span>stt ingress</span>
         </div>
         <div className="flex items-center gap-3">
           <span>{events.length} events</span>
-          <span className="text-neutral-200">·</span>
-          <span className="tabular-nums">
-            t+<RoomTimer startedAtMs={startedAtMs ?? null} />
-          </span>
         </div>
       </footer>
     </div>
@@ -327,27 +295,14 @@ export default function Dashboard({
 
 function EmptyFlagState() {
   return (
-    <div className="relative rounded-xl border border-dashed border-neutral-200 bg-white px-4 py-8 text-center overflow-hidden">
+    <div className="relative rounded-xl border border-dashed border-neutral-200 bg-white px-4 py-6 text-center overflow-hidden">
       <div className="relative z-10">
         <div className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-400">
           · Awaiting signal
         </div>
-        <p className="mt-3 text-xs text-neutral-500 leading-relaxed max-w-[240px] mx-auto">
-          We fire a flag when a minimization phrase meets breaching biomarkers in the preceding 60&nbsp;s.
+        <p className="mt-2 text-xs text-neutral-500 leading-relaxed max-w-[220px] mx-auto">
+          We fire a flag when a minimization phrase meets breaching biomarkers.
         </p>
-        <div className="mt-5 flex items-center justify-center gap-[3px] h-8">
-          {Array.from({ length: 18 }).map((_, i) => (
-            <span
-              key={i}
-              className="tv-bar w-[2px] rounded-full bg-orange-500/40"
-              style={{
-                height: `${30 + Math.sin(i * 0.7) * 25}%`,
-                animationDelay: `${(i % 10) * 90}ms`,
-                animationDuration: `${1100 + (i % 5) * 120}ms`,
-              }}
-            />
-          ))}
-        </div>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { startAudioCapture, AudioCaptureHandle } from "@/lib/audioCapture";
 import { useDashboardEvents } from "@/lib/dashboardSocket";
 import Dashboard from "@/components/Dashboard";
 import ClinicianVideoPanel from "@/components/ClinicianVideoPanel";
+import InviteModal from "@/components/InviteModal";
 import { BACKEND_WS } from "@/lib/types";
 import { normalizeRoomId, ROOM_CODE_LEN, cn } from "@/lib/utils";
 import { requestCallMedia, describeMediaError } from "@/lib/userMedia";
@@ -27,6 +28,8 @@ export default function OnlineClinicianPage() {
   const [camOn, setCamOn] = useState(true);
   const [hasCamera, setHasCamera] = useState(false);
   const [lowInternet, setLowInternet] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const captureRef = useRef<AudioCaptureHandle | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -122,29 +125,23 @@ export default function OnlineClinicianPage() {
     setLowInternet(next);
 
     if (next) {
-      // Enable Low Internet: stop camera track to save local upload bandwidth
       const s = streamRef.current;
       if (s) {
         s.getVideoTracks().forEach((t) => t.stop());
       }
       setCamOn(false);
     } else {
-      // Disable Low Internet: request video media again
       try {
         const media = await requestCallMedia({ video: true });
-
-        // Stop old stream
         const oldStream = streamRef.current;
         if (oldStream) {
           oldStream.getTracks().forEach((t) => t.stop());
         }
-
         streamRef.current = media.stream;
         setStream(media.stream);
         setHasCamera(media.hasVideo);
         setCamOn(media.hasVideo);
 
-        // Restart audio capture with the new stream
         if (captureRef.current) {
           try { captureRef.current.stop(); } catch {}
           captureRef.current = await startAudioCapture({
@@ -194,51 +191,68 @@ export default function OnlineClinicianPage() {
   }
 
   return (
-    <Dashboard
-      mode="telehealth"
-      events={events}
-      roomId={roomId}
-      startedAtMs={startedAtMs}
-      localStream={stream}
-      onEndConsultation={endConsultation}
-      headerStatusSlot={
-        <div className="flex items-center gap-1.5">
-          <span
-            className={cn(
-              "h-1.5 w-1.5 rounded-full",
-              lowInternet
-                ? "bg-red-500 tv-pulse-dot"
-                : call.peerConnected
-                ? "bg-emerald-500 tv-pulse-dot"
-                : call.peerPresent
-                ? "bg-amber-500 tv-pulse-dot"
-                : "bg-neutral-300"
-            )}
+    <>
+      <Dashboard
+        mode="telehealth"
+        events={events}
+        roomId={roomId}
+        startedAtMs={startedAtMs}
+        localStream={stream}
+        onEndConsultation={endConsultation}
+        headerStatusSlot={
+          <div className="flex items-center gap-1.5">
+            <span
+              className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                lowInternet
+                  ? "bg-red-500 tv-pulse-dot"
+                  : call.peerConnected
+                  ? "bg-emerald-500 tv-pulse-dot"
+                  : call.peerPresent
+                  ? "bg-amber-500 tv-pulse-dot"
+                  : "bg-neutral-300"
+              )}
+            />
+            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-500">
+              {lowInternet
+                ? "Voice Mode"
+                : `Video · ${call.peerConnected ? "on" : call.peerPresent ? "handshake" : "waiting"}`}
+            </span>
+          </div>
+        }
+        topRightSlot={
+          <ClinicianVideoPanel
+            selfStream={stream}
+            peerStream={call.remoteStream}
+            remoteStreams={call.remoteStreams}
+            peerPresent={call.peerPresent}
+            signalingConnected={call.signalingConnected}
+            peerConnected={call.peerConnected}
+            micOn={micOn}
+            camOn={camOn}
+            camAvailable={hasCamera}
+            lowInternet={lowInternet}
+            captionsOn={captionsOn}
+            participantCount={call.participantCount}
+            maxParticipants={4}
+            events={events}
+            onToggleMic={toggleMic}
+            onToggleCam={toggleCam}
+            onToggleLowInternet={toggleLowInternet}
+            onToggleCaptions={() => setCaptionsOn((v) => !v)}
+            onInvite={() => setInviteOpen(true)}
           />
-          <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-500">
-            {lowInternet
-              ? "Voice Mode (Low Internet)"
-              : `Video · ${call.peerConnected ? "on" : call.peerPresent ? "handshake" : "waiting"}`}
-          </span>
-        </div>
-      }
-      topRightSlot={
-        <ClinicianVideoPanel
-          selfStream={stream}
-          peerStream={call.remoteStream}
-          peerPresent={call.peerPresent}
-          signalingConnected={call.signalingConnected}
-          peerConnected={call.peerConnected}
-          micOn={micOn}
-          camOn={camOn}
-          camAvailable={hasCamera}
-          lowInternet={lowInternet}
-          onToggleMic={toggleMic}
-          onToggleCam={toggleCam}
-          onToggleLowInternet={toggleLowInternet}
-        />
-      }
-    />
+        }
+      />
+
+      <InviteModal
+        isOpen={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        roomId={roomId}
+        participantCount={call.participantCount}
+        maxParticipants={4}
+      />
+    </>
   );
 }
 

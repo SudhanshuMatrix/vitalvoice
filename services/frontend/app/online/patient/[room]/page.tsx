@@ -8,10 +8,12 @@ import { BACKEND_WS } from "@/lib/types";
 import { normalizeRoomId, ROOM_CODE_LEN, cn } from "@/lib/utils";
 import { requestCallMedia, describeMediaError } from "@/lib/userMedia";
 import { useVideoCall } from "@/lib/useVideoCall";
-import VideoTile from "@/components/VideoTile";
 import MeetingControls from "@/components/MeetingControls";
+import ParticipantGrid from "@/components/ParticipantGrid";
+import InviteModal from "@/components/InviteModal";
+import { useDashboardEvents } from "@/lib/dashboardSocket";
 
-type Status = "idle" | "starting" | "live" | "ended";
+type Status = "idle" | "starting" | "live" | "full" | "ended";
 
 export default function OnlinePatientPage() {
   const params = useParams();
@@ -24,9 +26,13 @@ export default function OnlinePatientPage() {
   const [camOn, setCamOn] = useState(true);
   const [hasCamera, setHasCamera] = useState(false);
   const [lowInternet, setLowInternet] = useState(false);
+  const [captionsOn, setCaptionsOn] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   const captureRef = useRef<AudioCaptureHandle | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+
+  const events = useDashboardEvents(status === "live" ? roomId : null);
 
   const call = useVideoCall({
     roomId: status === "live" ? roomId : null,
@@ -37,6 +43,14 @@ export default function OnlinePatientPage() {
   });
 
   const validRoom = !!roomId && roomId.length === ROOM_CODE_LEN;
+
+  // React to server full rejection
+  useEffect(() => {
+    if (call.isFull) {
+      setStatus("full");
+      setError("This call is full. The maximum number of participants is 4.");
+    }
+  }, [call.isFull]);
 
   const stopEverything = useCallback(() => {
     try { captureRef.current?.stop(); } catch {}
@@ -61,11 +75,17 @@ export default function OnlinePatientPage() {
           `Could not verify room (${check.status}). Check that the backend is reachable.`
         );
       }
-      const meta = (await check.json()) as { exists: boolean };
+      const meta = (await check.json()) as { exists: boolean; is_full?: boolean };
       if (!meta.exists) {
         throw new Error(
           "Room not found. Use the exact 4-digit code from the clinician, or start a new session."
         );
+      }
+
+      if (meta.is_full) {
+        setStatus("full");
+        setError("This call is full. The maximum number of participants is 4.");
+        return;
       }
 
       const media = await requestCallMedia({ video: !lowInternet });
@@ -115,29 +135,23 @@ export default function OnlinePatientPage() {
     setLowInternet(next);
 
     if (next) {
-      // Enable Low Internet: stop camera track to save local upload bandwidth
       const s = streamRef.current;
       if (s) {
         s.getVideoTracks().forEach((t) => t.stop());
       }
       setCamOn(false);
     } else {
-      // Disable Low Internet: request video media again
       try {
         const media = await requestCallMedia({ video: true });
-
-        // Stop old stream
         const oldStream = streamRef.current;
         if (oldStream) {
           oldStream.getTracks().forEach((t) => t.stop());
         }
-
         streamRef.current = media.stream;
         setStream(media.stream);
         setHasCamera(media.hasVideo);
         setCamOn(media.hasVideo);
 
-        // Restart audio capture with the new stream
         if (captureRef.current) {
           try { captureRef.current.stop(); } catch {}
           captureRef.current = await startAudioCapture({
@@ -159,6 +173,22 @@ export default function OnlinePatientPage() {
         title="Invalid room code"
         body={`Use a ${ROOM_CODE_LEN}-digit code from the telehealth lobby.`}
       />
+    );
+  }
+
+  if (status === "full") {
+    return (
+      <ErrorShell
+        title="This call is full."
+        body="The maximum number of participants is 4. Someone must leave before you can join."
+      >
+        <Link
+          href="/online"
+          className="mt-6 inline-flex items-center rounded-[10px] bg-orange-500 px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-black hover:bg-orange-400"
+        >
+          Back to telehealth
+        </Link>
+      </ErrorShell>
     );
   }
 
@@ -188,13 +218,10 @@ export default function OnlinePatientPage() {
     );
   }
 
-  const waitingForClinician = !call.peerPresent;
-  const peerStream = call.remoteStream;
-
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col relative overflow-hidden">
+    <div className="h-[100dvh] w-screen bg-black text-white flex flex-col relative overflow-hidden select-none">
       {/* Top bar */}
-      <header className="relative z-30 flex items-center justify-between px-5 md:px-8 py-3 bg-black/70 backdrop-blur-md border-b border-white/5">
+      <header className="relative z-30 flex items-center justify-between px-4 sm:px-8 py-2.5 bg-black/80 backdrop-blur-md border-b border-white/10 shrink-0">
         <Link
           href="/"
           className="flex items-center gap-2 font-['Space_Grotesk'] text-[15px] font-bold tracking-tight"
@@ -206,7 +233,7 @@ export default function OnlinePatientPage() {
           <span className="text-white -ml-2">VOICE</span>
         </Link>
         <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1">
+          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1">
             <span
               className={cn(
                 "h-1.5 w-1.5 rounded-full",
@@ -223,78 +250,51 @@ export default function OnlinePatientPage() {
         </div>
       </header>
 
-      {/* Stage */}
-      <main className="relative flex-1 flex items-stretch justify-center p-4 md:p-6">
-        <div className="relative flex-1 max-w-7xl mx-auto">
-          <VideoTile
-            stream={peerStream}
-            label="Clinician"
-            placeholder={
-              lowInternet
-                ? "Voice Call · Low Internet Mode active"
-                : waitingForClinician
-                ? "Waiting for the clinician to join…"
-                : "Connecting video…"
-            }
-            accent="neutral"
-            className="h-full w-full aspect-video"
-          />
-
-          {/* Self-view PIP */}
-          {!lowInternet && (
-            <div className="pointer-events-none absolute bottom-4 right-4 w-[22%] max-w-[240px] min-w-[140px] aspect-video">
-              <VideoTile
-                stream={stream}
-                label="You"
-                muted
-                mirror
-                camOff={!camOn}
-                micOff={!micOn}
-                accent="orange"
-                compact
-                className="h-full w-full"
-              />
-            </div>
-          )}
-
-          {/* Low Internet status overlay */}
-          {lowInternet && (
-            <div className="pointer-events-none absolute bottom-4 right-4 flex items-center gap-2 rounded-lg bg-red-950/80 border border-red-500/30 px-3.5 py-2">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-red-400">
-                <path d="M12 20h.01M8 16a5 5 0 018 0M5 12a9 9 0 0114 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-              </svg>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-red-300">
-                Low Internet Mode
-              </span>
-            </div>
-          )}
-
-          {/* Waiting overlay */}
-          {waitingForClinician && (
-            <div className="pointer-events-none absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-black/60 backdrop-blur-md border border-white/10 px-4 py-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-orange-400 tv-pulse-dot" />
-              <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-neutral-200">
-                Waiting for clinician · share room {roomId}
-              </span>
-            </div>
-          )}
-        </div>
+      {/* Main Call View Area (Zero page scrolling) */}
+      <main className="relative flex-1 min-h-0 min-w-0 w-full p-2 sm:p-4 flex flex-col items-center justify-center overflow-hidden">
+        <ParticipantGrid
+          selfStream={stream}
+          remoteStream={call.remoteStream}
+          remoteStreams={call.remoteStreams}
+          peerPresent={call.peerPresent}
+          camOn={camOn}
+          micOn={micOn}
+          lowInternet={lowInternet}
+          captionsOn={captionsOn}
+          events={events}
+          waitingMessage={`Waiting for clinician to join (Room ${roomId})...`}
+          className="w-full h-full max-w-7xl mx-auto"
+        />
       </main>
 
       {/* Control bar */}
-      <footer className="relative z-30 pb-5 pt-2 flex justify-center">
+      <footer className="relative z-30 pb-4 pt-2 flex justify-center shrink-0">
         <MeetingControls
           micOn={micOn}
           camOn={camOn}
           camAvailable={hasCamera}
           lowInternet={lowInternet}
+          captionsOn={captionsOn}
+          participantCount={call.participantCount}
+          maxParticipants={4}
           onToggleMic={toggleMic}
           onToggleCam={toggleCam}
           onToggleLowInternet={toggleLowInternet}
+          onToggleCaptions={() => setCaptionsOn((v) => !v)}
+          onInvite={() => setInviteOpen(true)}
           onLeave={leave}
           leaveLabel="Leave call"
         />
       </footer>
+
+      {/* Invite Modal */}
+      <InviteModal
+        isOpen={inviteOpen}
+        onClose={() => setInviteOpen(false)}
+        roomId={roomId}
+        participantCount={call.participantCount}
+        maxParticipants={4}
+      />
     </div>
   );
 }
@@ -416,8 +416,8 @@ function ErrorShell({
 }) {
   return (
     <div className="min-h-screen bg-black text-white flex flex-col items-center justify-center gap-2 px-6 text-center">
-      <p className="font-mono text-orange-500">{title}</p>
-      <p className="text-sm text-neutral-400 max-w-md">{body}</p>
+      <p className="font-mono text-orange-500 text-lg font-bold">{title}</p>
+      <p className="text-sm text-neutral-400 max-w-md leading-relaxed">{body}</p>
       {children ?? (
         <Link
           href="/online"

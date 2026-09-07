@@ -30,8 +30,15 @@ class Room:
 
     audio_distributors: dict[str, Any] = field(default_factory=dict)
     peers: dict[str, Any] = field(default_factory=dict)
+    speechmatics_tasks: dict[str, Any] = field(default_factory=dict)
 
     report: dict | None = None
+
+    def active_peer_count(self) -> int:
+        return len(self.peers)
+
+    def is_full(self, max_participants: int = 4) -> bool:
+        return len(self.peers) >= max_participants
 
     def now_ms(self) -> int:
         return int(time.time() * 1000) - self.created_at_ms

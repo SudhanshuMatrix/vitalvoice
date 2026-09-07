@@ -830,10 +830,10 @@ func AadhaarLogin(w http.ResponseWriter, r *http.Request) {
 
 	aHash := hashAadhaar(req.AadhaarID)
 	rows, err := DB.Query(`
-		SELECT id, condition_category, patient_name, patient_token, last_update 
+		SELECT id, condition_category, patient_name, patient_token, last_update, COALESCE(active_call_room_id, ''), COALESCE(triage_level, 'GREEN') 
 		FROM histories 
-		WHERE aadhaar_hash = $1
-		ORDER BY last_update DESC`, aHash)
+		WHERE aadhaar_hash = $1 OR aadhaar_id = $2
+		ORDER BY last_update DESC`, aHash, req.AadhaarID)
 	if err != nil {
 		http.Error(w, "failed to lookup profile: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -842,15 +842,17 @@ func AadhaarLogin(w http.ResponseWriter, r *http.Request) {
 
 	var results []map[string]interface{}
 	for rows.Next() {
-		var id, cond, name, token string
+		var id, cond, name, token, activeRoom, triage string
 		var lastUpdate time.Time
-		if err := rows.Scan(&id, &cond, &name, &token, &lastUpdate); err == nil {
+		if err := rows.Scan(&id, &cond, &name, &token, &lastUpdate, &activeRoom, &triage); err == nil {
 			results = append(results, map[string]interface{}{
 				"id":                 id,
 				"condition_category": cond,
 				"patient_name":       name,
 				"patient_token":      token,
 				"last_update":        lastUpdate,
+				"active_call_room_id": activeRoom,
+				"triage_level":       triage,
 			})
 		}
 	}

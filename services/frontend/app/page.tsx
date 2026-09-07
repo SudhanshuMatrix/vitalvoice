@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { BACKEND_HTTP } from "@/lib/types";
 import { usePwaInstall } from "@/hooks/usePwaInstall";
 import NavBar from "@/components/NavBar";
+import PatientPortal from "@/components/PatientPortal";
 
 /* -------------------------------------------------------------------------- */
 /* Waveform                                                                   */
@@ -523,10 +524,6 @@ export default function HealthHiveLanding() {
   };
 
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [aadhaarID, setAadhaarID] = useState("");
-  const [aadhaarHistories, setAadhaarHistories] = useState<any[]>([]);
-  const [aadhaarLoading, setAadhaarLoading] = useState(false);
-  const [aadhaarError, setAadhaarError] = useState<string | null>(null);
 
   const teamSliderRef = useRef<HTMLDivElement>(null);
 
@@ -538,32 +535,6 @@ export default function HealthHiveLanding() {
         left: direction === "left" ? scrollLeft - scrollAmount : scrollLeft + scrollAmount,
         behavior: "smooth",
       });
-    }
-  };
-
-  const handleAadhaarLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAadhaarLoading(true);
-    setAadhaarError(null);
-    setAadhaarHistories([]);
-
-    try {
-      const res = await fetch(`${BACKEND_HTTP}/api/auth/aadhaar-login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aadhaar_id: aadhaarID }),
-      });
-
-      if (!res.ok) throw new Error("Profile lookup failed or invalid Aadhaar ID");
-      const data = await res.json();
-      if (!data || data.length === 0) {
-        throw new Error("No health history profiles found for this Aadhaar ID.");
-      }
-      setAadhaarHistories(data);
-    } catch (err: any) {
-      setAadhaarError(err.message);
-    } finally {
-      setAadhaarLoading(false);
     }
   };
 
@@ -1111,62 +1082,7 @@ export default function HealthHiveLanding() {
       </section>
 
       {/* Returning Patient Aadhaar Portal */}
-      <section className="border-t border-neutral-100 bg-neutral-50/30 py-16 text-center">
-        <div className="max-w-md mx-auto px-6">
-          <h3 className="text-xl font-bold font-['Space_Grotesk'] mb-2">Returning Patients</h3>
-          <p className="text-xs text-neutral-500 mb-6 leading-relaxed">
-            Enter your Aadhaar ID to retrieve your patient profile, respond to access requests, and view your health history timelines.
-          </p>
-
-          <form onSubmit={handleAadhaarLogin} className="flex flex-col sm:flex-row gap-2 max-w-sm mx-auto mb-4">
-            <input
-              type="text"
-              required
-              value={aadhaarID}
-              onChange={(e) => setAadhaarID(e.target.value)}
-              placeholder="Enter Aadhaar Number (simulated)"
-              className="flex-1 rounded-lg border border-neutral-200 px-3.5 py-1.5 text-xs bg-white focus:outline-none w-full"
-            />
-            <button
-              type="submit"
-              disabled={aadhaarLoading}
-              className="rounded-lg bg-neutral-950 text-white px-4 py-1.5 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 transition-colors"
-            >
-              {aadhaarLoading ? "Searching..." : "Retrieve"}
-            </button>
-          </form>
-
-          {aadhaarError && (
-            <div className="text-xs text-red-500 font-semibold mb-4">{aadhaarError}</div>
-          )}
-
-          {aadhaarHistories.length > 0 && (
-            <div className="border border-neutral-200/80 rounded-xl bg-white p-4 max-h-48 overflow-y-auto space-y-2 text-left">
-              <span className="text-[9px] font-bold text-neutral-400 uppercase tracking-widest block mb-2">
-                Your Health Histories:
-              </span>
-              {aadhaarHistories.map((hist) => (
-                <Link
-                  key={hist.id}
-                  href={`/pre-screening/${hist.patient_token}`}
-                  className="block p-3 rounded-lg border border-neutral-100 hover:border-orange-500 hover:bg-orange-50/10 transition-colors"
-                >
-                  <div className="flex justify-between items-center text-xs">
-                    <div>
-                      <span className="font-bold text-neutral-800">{hist.patient_name}</span>
-                      <span className="text-neutral-400 mx-1.5">|</span>
-                      <span className="font-mono text-neutral-500 uppercase tracking-wider">{hist.condition_category}</span>
-                    </div>
-                    <span className="text-[10px] text-neutral-400">
-                      {new Date(hist.last_update).toLocaleDateString()}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </section>
+      <PatientPortal id="patient-portal" />
 
       {/* ------------------------------------------------------------------ */}
       {/* Footer                                                             */}
