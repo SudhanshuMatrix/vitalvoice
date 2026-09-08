@@ -227,25 +227,6 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                 </div>
               </div>
 
-              {/* Demo Aadhaar Chips */}
-              <div className="bg-neutral-50 p-3 rounded-xl border border-neutral-100 space-y-1.5">
-                <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-wider block">
-                  Demo Test Aadhaar IDs:
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {["123456789012", "987654321098", "555566667777"].map((demoId) => (
-                    <button
-                      key={demoId}
-                      type="button"
-                      onClick={() => handleDemoSelect(demoId)}
-                      className="px-2.5 py-1 text-[11px] font-mono rounded-lg bg-white border border-neutral-200 text-neutral-800 hover:border-orange-500 hover:text-orange-600 transition-all shadow-2xs cursor-pointer"
-                    >
-                      {formatAadhaar(demoId)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
               {error && (
                 <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-xs font-semibold text-red-600 flex items-center gap-2">
                   <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
@@ -293,7 +274,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 18h.01M12 6v6m-7.071 9h14.142a2 2 0 001.732-3L13.732 4a2 2 0 00-3.464 0L3.34 18a2 2 0 001.732 3z" />
                 </svg>
                 <div>
-                  <span className="font-bold">Aadhaar OTP sent!</span> Simulated OTP sent to mobile linked with Aadhaar <span className="font-mono font-bold">XXXX-XXXX-{rawAadhaar.slice(-4)}</span>.
+                  <span className="font-bold">Aadhaar OTP sent!</span> OTP sent to mobile linked with Aadhaar <span className="font-mono font-bold">XXXX-XXXX-{rawAadhaar.slice(-4)}</span>.
                 </div>
               </div>
 
@@ -307,12 +288,9 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                   maxLength={6}
                   value={otp}
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
-                  placeholder="123456"
+                  placeholder="Enter 6-digit OTP"
                   className="w-full rounded-xl border border-neutral-300 px-4 py-3 text-center text-xl font-mono tracking-[0.4em] bg-neutral-50/50 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all"
                 />
-                <p className="text-[10px] text-neutral-400 text-center mt-1">
-                  Demo code <span className="font-mono font-bold text-neutral-600">123456</span> pre-filled for convenience
-                </p>
               </div>
 
               {error && (

@@ -1283,7 +1283,7 @@ export default function PatientPreScreening() {
 			)}
 
 			{/* Top Bar with Language Switcher & Call Ambulance */}
-			<header className="relative z-40 border-b border-neutral-100 bg-white/90 backdrop-blur-sm px-3 py-2.5 sm:px-6 sm:py-3.5 flex items-center justify-between gap-2">
+			<header className="relative z-40 border-b border-neutral-100 bg-white/90 backdrop-blur-sm px-3 py-2.5 sm:px-6 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-xs sm:text-sm font-bold tracking-tight shrink-0">
 					<img
 						src="/images/logo/logo.jpeg"
@@ -1298,6 +1298,34 @@ export default function PatientPreScreening() {
 						<span className={cn("h-1.5 w-1.5 rounded-full shrink-0", isOnline ? "bg-emerald-500" : "bg-red-500 animate-pulse")} />
 					</span>
 				</div>
+
+				{/* Tab Switcher (Only if existing history) */}
+				{isExistingHistory && historyDetails && (
+					<div className="flex items-center justify-center gap-1.5 sm:gap-3 bg-neutral-100/80 p-1 rounded-xl">
+						<button
+							onClick={() => setActiveTab("interview")}
+							className={cn(
+								"px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold uppercase tracking-wider transition-all outline-none whitespace-nowrap",
+								activeTab === "interview" 
+									? "bg-white text-orange-600 shadow-xs" 
+									: "text-neutral-500 hover:text-neutral-900"
+							)}
+						>
+							AI Pre-Screening
+						</button>
+						<button
+							onClick={() => setActiveTab("dashboard")}
+							className={cn(
+								"px-2.5 py-1.5 sm:px-3 sm:py-1.5 rounded-lg text-[9px] sm:text-xs font-bold uppercase tracking-wider transition-all outline-none whitespace-nowrap",
+								activeTab === "dashboard" 
+									? "bg-white text-orange-600 shadow-xs" 
+									: "text-neutral-500 hover:text-neutral-900"
+							)}
+						>
+							My Records &amp; Dashboard
+						</button>
+					</div>
+				)}
 
 				<div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
 					{/* Call Ambulance Header Button */}
@@ -1335,30 +1363,6 @@ export default function PatientPreScreening() {
 					</div>
 				</div>
 			</header>
-
-			{/* Tab Switcher (Only if existing history) */}
-			{isExistingHistory && historyDetails && (
-				<div className="relative z-30 bg-white border-b border-neutral-100 px-2 sm:px-6 flex items-center justify-center gap-3 sm:gap-6">
-					<button
-						onClick={() => setActiveTab("interview")}
-						className={cn(
-							"py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none whitespace-nowrap",
-							activeTab === "interview" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
-						)}
-					>
-						AI Pre-Screening
-					</button>
-					<button
-						onClick={() => setActiveTab("dashboard")}
-						className={cn(
-							"py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold uppercase tracking-wider border-b-2 -mb-px transition-all outline-none whitespace-nowrap",
-							activeTab === "dashboard" ? "border-orange-500 text-orange-500" : "border-transparent text-neutral-400 hover:text-neutral-900"
-						)}
-					>
-						My Records &amp; Dashboard
-					</button>
-				</div>
-			)}
 
 			{/* Main Screen */}
 			<div className={cn(

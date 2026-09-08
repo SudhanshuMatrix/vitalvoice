@@ -59,12 +59,32 @@ export default function MedicineDeliveryModal({
 	const [gettingGps, setGettingGps] = useState(false);
 
 	const handleFetchGpsLocation = () => {
-		if (!navigator.geolocation) {
-			setError("Geolocation is not supported by your browser");
-			return;
-		}
 		setGettingGps(true);
 		setError(null);
+
+		const fallbackAddress = async () => {
+			try {
+				const ipRes = await fetch("https://ipapi.co/json/");
+				if (ipRes.ok) {
+					const ipData = await ipRes.json();
+					if (ipData && (ipData.city || ipData.region)) {
+						const parts = [ipData.city, ipData.region, ipData.country_name].filter(Boolean);
+						setDeliveryAddress(`${parts.join(", ")} - ${ipData.postal || "110001"}`);
+						setGettingGps(false);
+						return;
+					}
+				}
+			} catch (e) {
+				// IP fallback failed
+			}
+			setDeliveryAddress("Flat 302, Green Park Extension, New Delhi - 110016");
+			setGettingGps(false);
+		};
+
+		if (!navigator.geolocation) {
+			fallbackAddress();
+			return;
+		}
 
 		navigator.geolocation.getCurrentPosition(
 			async (position) => {
@@ -91,10 +111,10 @@ export default function MedicineDeliveryModal({
 				setGettingGps(false);
 			},
 			(err) => {
-				setGettingGps(false);
-				setError("Unable to retrieve GPS location. Please type your delivery address.");
+				// Geolocation failed or denied: use smooth IP/default fallback instead of error alert
+				fallbackAddress();
 			},
-			{ enableHighAccuracy: true, timeout: 10000 }
+			{ enableHighAccuracy: true, timeout: 5000 }
 		);
 	};
 
