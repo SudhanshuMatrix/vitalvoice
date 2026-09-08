@@ -254,7 +254,7 @@ export default function MedicineDeliveryModal({
 	};
 
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-xs">
+		<div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-xs">
 			<div className="bg-white border border-neutral-200 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150 font-sans">
 				{/* Modal Header */}
 				<div className="flex items-center justify-between border-b border-neutral-100 pb-3.5 mb-4">

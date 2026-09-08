@@ -1179,6 +1179,21 @@ export default function PatientPreScreening() {
 				</div>
 			)}
 
+			{/* Medicine Home Delivery Modal */}
+			{showDeliveryModal && (
+				<MedicineDeliveryModal
+					historyId={historyId || ""}
+					patientToken={patientToken || token}
+					patientName={historyDetails?.patient_name || "Patient"}
+					onClose={() => setShowDeliveryModal(false)}
+					onSuccess={() => {
+						if (historyId && patientToken) {
+							fetchPatientHistoryDetails(historyId, patientToken);
+						}
+					}}
+				/>
+			)}
+
 			{/* Emergency Ambulance Confirmation Modal */}
 			{showAmbulanceModal && (
 				<div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/45 backdrop-blur-md p-4">
@@ -2213,20 +2228,6 @@ export default function PatientPreScreening() {
 							</div>
 						</div>
 					</div>
-				)}
-
-				{showDeliveryModal && (
-					<MedicineDeliveryModal
-						historyId={historyId || ""}
-						patientToken={patientToken || token}
-						patientName={historyDetails?.patient_name || "Patient"}
-						onClose={() => setShowDeliveryModal(false)}
-						onSuccess={() => {
-							if (historyId && patientToken) {
-								fetchPatientHistoryDetails(historyId, patientToken);
-							}
-						}}
-					/>
 				)}
 			</div>
 		</div>
