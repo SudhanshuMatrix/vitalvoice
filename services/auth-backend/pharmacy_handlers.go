@@ -386,21 +386,26 @@ func resolveOrderIfExpired(orderID string) {
 }
 
 type MedicineOrderResp struct {
-	ID              string      `json:"id"`
-	HistoryID       string      `json:"history_id"`
-	PrescriptionID  string      `json:"prescription_id"`
-	PatientName     string      `json:"patient_name"`
-	DeliveryAddress string      `json:"delivery_address"`
-	Phone           string      `json:"phone"`
-	SupplyDays      int         `json:"supply_days"`
-	Items           []OrderItem `json:"items"`
-	Status          string      `json:"status"`
-	AwardedBidID    *string     `json:"awarded_bid_id"`
-	BidClosesAt     time.Time   `json:"bid_closes_at"`
-	CreatedAt       time.Time   `json:"created_at"`
-	LowestBid       *float64    `json:"lowest_bid"`
-	BidCount        int         `json:"bid_count"`
-	WinnerShopName  *string     `json:"winner_shop_name"`
+	ID                string      `json:"id"`
+	HistoryID         string      `json:"history_id"`
+	PrescriptionID    string      `json:"prescription_id"`
+	PatientName       string      `json:"patient_name"`
+	DeliveryAddress   string      `json:"delivery_address"`
+	Phone             string      `json:"phone"`
+	SupplyDays        int         `json:"supply_days"`
+	Items             []OrderItem `json:"items"`
+	Status            string      `json:"status"`
+	AwardedBidID      *string     `json:"awarded_bid_id"`
+	BidClosesAt       time.Time   `json:"bid_closes_at"`
+	CreatedAt         time.Time   `json:"created_at"`
+	LowestBid         *float64    `json:"lowest_bid"`
+	BidCount          int         `json:"bid_count"`
+	WinnerShopName    *string     `json:"winner_shop_name"`
+	WinnerShopPhone   *string     `json:"winner_shop_phone"`
+	WinnerShopAddress *string     `json:"winner_shop_address"`
+	WinnerShopCity    *string     `json:"winner_shop_city"`
+	WinnerShopLicense *string     `json:"winner_shop_license"`
+	WinnerPrice       *float64    `json:"winner_price"`
 }
 
 func scanOrder(rows interface {
@@ -428,19 +433,32 @@ func scanOrder(rows interface {
 }
 
 func enrichOrder(o *MedicineOrderResp) {
+	// First resolve if expired
+	resolveOrderIfExpired(o.ID)
+
+	// Re-fetch status & awarded_bid_id in case it auto-resolved
+	_ = DB.QueryRow(`SELECT status, awarded_bid_id FROM medicine_orders WHERE id = $1`, o.ID).Scan(&o.Status, &o.AwardedBidID)
+
 	// Count bids + lowest bid
 	_ = DB.QueryRow(`SELECT COUNT(*), MIN(total_cost) FROM medicine_bids WHERE order_id = $1`, o.ID).
 		Scan(&o.BidCount, &o.LowestBid)
 
-	// Winner shop name if awarded
+	// Winner shop details if awarded
 	if o.AwardedBidID != nil {
-		var shopName string
+		var shopName, phone, address, city, licenseNo string
+		var totalCost float64
 		err := DB.QueryRow(`
-			SELECT pp.shop_name FROM medicine_bids mb
+			SELECT pp.shop_name, pp.phone, pp.address, pp.city, pp.license_no, mb.total_cost
+			FROM medicine_bids mb
 			JOIN pharmacy_profiles pp ON pp.user_id = mb.pharmacy_id
-			WHERE mb.id = $1`, *o.AwardedBidID).Scan(&shopName)
+			WHERE mb.id = $1`, *o.AwardedBidID).Scan(&shopName, &phone, &address, &city, &licenseNo, &totalCost)
 		if err == nil {
 			o.WinnerShopName = &shopName
+			o.WinnerShopPhone = &phone
+			o.WinnerShopAddress = &address
+			o.WinnerShopCity = &city
+			o.WinnerShopLicense = &licenseNo
+			o.WinnerPrice = &totalCost
 		}
 	}
 }

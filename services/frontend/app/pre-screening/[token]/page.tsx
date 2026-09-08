@@ -422,6 +422,8 @@ export default function PatientPreScreening() {
 
 	// Medicine delivery modal state
 	const [showDeliveryModal, setShowDeliveryModal] = useState(false);
+	const [patientOrders, setPatientOrders] = useState<any[]>([]);
+	const [selectedShopModal, setSelectedShopModal] = useState<any | null>(null);
 
 	// Inline interview image state — used for AI visual analysis during the interview (not stored as attachment)
 	const [interviewImage, setInterviewImage] = useState<File | null>(null);
@@ -738,12 +740,27 @@ export default function PatientPreScreening() {
 		}
 	}, [token]);
 
-	// Fetch access requests once history is created
+	const fetchPatientOrders = async (pToken?: string) => {
+		const tokenToUse = pToken || patientToken || token;
+		if (!tokenToUse) return;
+		try {
+			const res = await fetch(`${BACKEND_HTTP}/api/medicine-orders?patient_token=${tokenToUse}&t=${Date.now()}`);
+			if (res.ok) {
+				const data = await res.json();
+				setPatientOrders(data);
+			}
+		} catch (err) {
+			console.error("Error fetching patient medicine orders:", err);
+		}
+	};
+
+	// Fetch access requests and medicine orders once history is created
 	useEffect(() => {
 		if (historyId && patientToken) {
 			fetchAccessRequests();
+			fetchPatientOrders(patientToken);
 		}
-	}, [historyId, patientToken, declinedCallRoomId]);
+	}, [historyId, patientToken, declinedCallRoomId, showDeliveryModal]);
 
 	const fetchAccessRequests = async () => {
 		if (!historyId || !patientToken) return;
@@ -1179,6 +1196,175 @@ export default function PatientPreScreening() {
 				</div>
 			)}
 
+			{/* Selected Shop / Order Details Popup Modal */}
+			{selectedShopModal && (
+				<div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-neutral-900/60 backdrop-blur-xs">
+					<div className="bg-white border border-neutral-200 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150 font-sans">
+						<div className="flex items-center justify-between border-b border-neutral-100 pb-3 mb-4">
+							<div className="flex items-center gap-2">
+								<span className="text-xl">🏪</span>
+								<div>
+									<h3 className="text-base font-bold font-['Space_Grotesk'] text-neutral-900">
+										{selectedShopModal.status === "awarded" || selectedShopModal.winner_shop_name
+											? "Winning Pharmacy Details"
+											: "Medicine Delivery Bidding Status"}
+									</h3>
+									<p className="text-[10px] text-neutral-500 font-mono">Order ID: #{selectedShopModal.id.slice(0, 8)}</p>
+								</div>
+							</div>
+							<button
+								onClick={() => setSelectedShopModal(null)}
+								className="text-neutral-400 hover:text-neutral-700 text-xl font-bold p-1 cursor-pointer"
+							>
+								✕
+							</button>
+						</div>
+
+						{selectedShopModal.status === "awarded" || selectedShopModal.winner_shop_name ? (
+							/* Winning Shop Full Details */
+							<div className="space-y-4">
+								<div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-emerald-900 space-y-1">
+									<div className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+										Winning Bid Accepted
+									</div>
+									<div className="text-2xl font-black font-['Space_Grotesk'] text-emerald-800">
+										₹{(selectedShopModal.winner_price ?? selectedShopModal.lowest_bid ?? 0).toFixed(2)}
+									</div>
+									<div className="text-xs text-emerald-700 font-medium">
+										{selectedShopModal.supply_days || 30} Days Supply · Home Delivery Confirmed
+									</div>
+								</div>
+
+								<div className="space-y-3 text-xs">
+									<div className="p-3.5 bg-neutral-50 rounded-xl border border-neutral-100 space-y-2.5">
+										<div className="flex justify-between items-start">
+											<div>
+												<div className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+													Medical Shop Name
+												</div>
+												<div className="font-bold text-neutral-900 text-sm mt-0.5">
+													{selectedShopModal.winner_shop_name || "Partner Pharmacy"}
+												</div>
+											</div>
+											<span className="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded-md text-[9px] uppercase">
+												Licensed
+											</span>
+										</div>
+
+										{selectedShopModal.winner_shop_phone && (
+											<div className="flex justify-between items-center pt-2 border-t border-neutral-200/60">
+												<div>
+													<div className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+														Contact Phone
+													</div>
+													<div className="font-mono font-bold text-neutral-800 text-xs">
+														{selectedShopModal.winner_shop_phone}
+													</div>
+												</div>
+												<a
+													href={`tel:${selectedShopModal.winner_shop_phone}`}
+													className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors shadow-2xs"
+												>
+													📞 Call Shop
+												</a>
+											</div>
+										)}
+
+										{selectedShopModal.winner_shop_address && (
+											<div className="pt-2 border-t border-neutral-200/60">
+												<div className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+													Shop Location & Address
+												</div>
+												<div className="text-neutral-700 mt-0.5">
+													{selectedShopModal.winner_shop_address}, {selectedShopModal.winner_shop_city}
+												</div>
+											</div>
+										)}
+
+										{selectedShopModal.winner_shop_license && (
+											<div className="pt-2 border-t border-neutral-200/60 flex justify-between items-center">
+												<span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+													Drug License No
+												</span>
+												<span className="font-mono text-[10px] text-neutral-600 font-bold">
+													{selectedShopModal.winner_shop_license}
+												</span>
+											</div>
+										)}
+									</div>
+
+									<div className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 space-y-1">
+										<div className="text-[9px] font-bold uppercase tracking-wider text-neutral-400">
+											Delivery Destination Address
+										</div>
+										<div className="text-neutral-800 font-medium">
+											📍 {selectedShopModal.delivery_address}
+										</div>
+										<div className="text-[10px] text-neutral-400 font-mono">
+											Contact: {selectedShopModal.phone}
+										</div>
+									</div>
+								</div>
+
+								<button
+									onClick={() => setSelectedShopModal(null)}
+									className="w-full py-3 bg-neutral-900 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-neutral-800 transition-colors cursor-pointer"
+								>
+									Close Details
+								</button>
+							</div>
+						) : (
+							/* Live Bidding Status Info */
+							<div className="space-y-4">
+								<div className="bg-amber-50 border border-amber-200 rounded-xl p-4 text-amber-900 space-y-1 text-center">
+									<div className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+										2-Hour Pharmacy Bidding Active
+									</div>
+									<div className="text-2xl font-black font-['Space_Grotesk'] text-amber-900">
+										{selectedShopModal.bid_count} Bids Received
+									</div>
+									<div className="text-xs text-amber-800 font-medium">
+										{selectedShopModal.lowest_bid
+											? `Current Lowest Offer: ₹${selectedShopModal.lowest_bid.toFixed(2)}`
+											: "Waiting for local pharmacy offers..."}
+									</div>
+								</div>
+
+								<div className="text-xs text-neutral-600 bg-neutral-50 p-3 rounded-xl border border-neutral-100 space-y-2">
+									<div className="flex justify-between items-center">
+										<span className="text-neutral-400">Delivery Address:</span>
+										<span className="font-bold text-neutral-800 truncate max-w-[200px]">
+											{selectedShopModal.delivery_address}
+										</span>
+									</div>
+									<div className="flex justify-between items-center">
+										<span className="text-neutral-400">Supply Days:</span>
+										<span className="font-bold text-neutral-800">{selectedShopModal.supply_days} Days</span>
+									</div>
+									<div className="flex justify-between items-center">
+										<span className="text-neutral-400">Bidding Closes At:</span>
+										<span className="font-mono text-neutral-700">
+											{new Date(selectedShopModal.bid_closes_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+										</span>
+									</div>
+								</div>
+
+								<p className="text-[10px] text-neutral-400 leading-relaxed text-center">
+									Verified local medical shops are competing to offer you the lowest price. When 2 hours elapse, the lowest bidder automatically wins your delivery!
+								</p>
+
+								<button
+									onClick={() => setSelectedShopModal(null)}
+									className="w-full py-3 bg-neutral-900 text-white rounded-xl font-bold text-xs uppercase tracking-wider hover:bg-neutral-800 transition-colors cursor-pointer"
+								>
+									Close
+								</button>
+							</div>
+						)}
+					</div>
+				</div>
+			)}
+
 			{/* Medicine Home Delivery Modal */}
 			{showDeliveryModal && (
 				<MedicineDeliveryModal
@@ -1524,13 +1710,44 @@ export default function PatientPreScreening() {
 								{/* Prescribed Medications */}
 								{flatPrescriptions.length > 0 ? (
 									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
-										<div className="border-b border-neutral-100 pb-3">
-											<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
-												Prescribed Medications
-											</h3>
-											<p className="text-[10px] text-neutral-500 mt-0.5">
-												Prescribed by doctor for your consultation
-											</p>
+										<div className="border-b border-neutral-100 pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+											<div>
+												<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+													Prescribed Medications
+												</h3>
+												<p className="text-[10px] text-neutral-500 mt-0.5">
+													Prescribed by doctor for your consultation
+												</p>
+											</div>
+
+											{(() => {
+												const activeOrder = patientOrders.find((o: any) => o.history_id === historyId);
+												if (!activeOrder) return null;
+
+												const isExpired = new Date(activeOrder.bid_closes_at) <= new Date();
+												const isWon = activeOrder.status === "awarded" || !!activeOrder.winner_shop_name;
+												const isNoBids = activeOrder.status === "cancelled" || (isExpired && activeOrder.bid_count === 0 && !isWon);
+
+												if (isWon) {
+													return (
+														<span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center gap-1 shrink-0">
+															<span>✅</span> Bid Awarded
+														</span>
+													);
+												}
+												if (isNoBids) {
+													return (
+														<span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-red-100 text-red-800 border border-red-200 inline-flex items-center gap-1 shrink-0">
+															<span>⚠️</span> No Bids Received
+														</span>
+													);
+												}
+												return (
+													<span className="px-2.5 py-1 rounded-full text-[9px] font-bold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200 inline-flex items-center gap-1 shrink-0 animate-pulse">
+														<span>⏱️</span> 2H Bidding ({activeOrder.bid_count} Bids)
+													</span>
+												);
+											})()}
 										</div>
 
 										<div className="space-y-3">
@@ -1555,13 +1772,66 @@ export default function PatientPreScreening() {
 										</div>
 
 										<div className="pt-2 border-t border-neutral-100">
-											<button
-												type="button"
-												onClick={() => setShowDeliveryModal(true)}
-												className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-											>
-												<span>🚚 Order Home Delivery of Prescribed Medicine (15 / 30 Days)</span>
-											</button>
+											{(() => {
+												const activeOrder = patientOrders.find((o: any) => o.history_id === historyId);
+												if (!activeOrder) {
+													return (
+														<button
+															type="button"
+															onClick={() => setShowDeliveryModal(true)}
+															className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+														>
+															<span>🚚 Order Home Delivery of Prescribed Medicine (15 / 30 Days)</span>
+														</button>
+													);
+												}
+
+												const isExpired = new Date(activeOrder.bid_closes_at) <= new Date();
+												const isWon = activeOrder.status === "awarded" || !!activeOrder.winner_shop_name;
+												const isNoBids = activeOrder.status === "cancelled" || (isExpired && activeOrder.bid_count === 0 && !isWon);
+
+												// State 1: Winning Bid Selected
+												if (isWon) {
+													const priceDisplay = activeOrder.winner_price ?? activeOrder.lowest_bid ?? 0;
+													const shopName = activeOrder.winner_shop_name || "Partner Medical Shop";
+													return (
+														<button
+															type="button"
+															onClick={() => setSelectedShopModal(activeOrder)}
+															className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md"
+														>
+															<span>🎉 Bid Selected: ₹{priceDisplay.toFixed(2)} ({shopName}) — View Shop Details</span>
+														</button>
+													);
+												}
+
+												// State 2: No Bids Received & Bidding Closed
+												if (isNoBids) {
+													return (
+														<button
+															type="button"
+															onClick={() => setShowDeliveryModal(true)}
+															className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+														>
+															<span>🔄 No Bids Received · Click to Retry Bidding</span>
+														</button>
+													);
+												}
+
+												// State 3: Bidding Active / In Progress
+												return (
+													<button
+														type="button"
+														onClick={() => setSelectedShopModal(activeOrder)}
+														className="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm animate-pulse"
+													>
+														<span>
+															⌛ Bidding in Progress ({activeOrder.bid_count} Bids Received
+															{activeOrder.lowest_bid ? ` · Lowest: ₹${activeOrder.lowest_bid.toFixed(2)}` : ""})
+														</span>
+													</button>
+												);
+											})()}
 										</div>
 									</div>
 								) : (
