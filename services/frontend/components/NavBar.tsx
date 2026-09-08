@@ -30,7 +30,7 @@ export default function NavBar() {
       <div className="hidden md:flex items-center gap-8 text-[11px] uppercase tracking-widest font-bold text-gray-500">
         <Link href="/#patient-portal" className="hover:text-orange-500 transition-colors">Patient Portal</Link>
         <Link href="/login" className="hover:text-orange-500 transition-colors">Doctor Portal</Link>
-        <Link href="/pharmacy-login" className="hover:text-orange-500 transition-colors">Pharmacy Portal</Link>
+        <Link href="/pharmacy-login" className="hover:text-orange-500 transition-colors">Pharmacy Login</Link>
         {showInstallBtn && (
           <button
             onClick={handleInstallClick}
@@ -80,7 +80,7 @@ export default function NavBar() {
             onClick={() => setIsOpen(false)}
             className="hover:text-orange-500 transition-colors py-3 border-b border-neutral-50"
           >
-            Pharmacy Portal
+            Pharmacy Login
           </Link>
           {showInstallBtn && (
             <button

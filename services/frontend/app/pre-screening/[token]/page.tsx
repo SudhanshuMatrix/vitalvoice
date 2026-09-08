@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { DotPattern } from "@/components/ui/dot-pattern";
 import { cn } from "@/lib/utils";
 import { BACKEND_HTTP } from "@/lib/types";
+import MedicineDeliveryModal from "@/components/MedicineDeliveryModal";
 
 const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "TrueVoice Assistant";
 
@@ -418,6 +419,9 @@ export default function PatientPreScreening() {
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const [uploadTitle, setUploadTitle] = useState("");
 	const [uploadType, setUploadType] = useState("x-ray"); // default to x-ray
+
+	// Medicine delivery modal state
+	const [showDeliveryModal, setShowDeliveryModal] = useState(false);
 
 	// Inline interview image state — used for AI visual analysis during the interview (not stored as attachment)
 	const [interviewImage, setInterviewImage] = useState<File | null>(null);
@@ -1284,7 +1288,7 @@ export default function PatientPreScreening() {
 					<img
 						src="/images/logo/logo.jpeg"
 						alt="TrueVoice Logo"
-						className="h-4.5 w-4.5 sm:h-5 sm:w-5 rounded object-cover shrink-0"
+						className="h-5 w-5 sm:h-6 sm:w-6 rounded object-cover shrink-0"
 					/>
 					<span className="text-orange-500 ml-0.5">TRUE</span>
 					<span className="text-neutral-900 -ml-1">VOICE</span>
@@ -1500,27 +1504,54 @@ export default function PatientPreScreening() {
 
 								{/* Prescribed Medications */}
 								{flatPrescriptions.length > 0 ? (
-									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
-										<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 mb-3 font-['Space_Grotesk']">
-											Prescribed Medications
-										</h3>
+									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+										<div className="flex items-center justify-between gap-2 flex-wrap border-b border-neutral-100 pb-3">
+											<div>
+												<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+													Prescribed Medications
+												</h3>
+												<p className="text-[10px] text-neutral-500 mt-0.5">
+													Prescribed by doctor for your consultation
+												</p>
+											</div>
+											<button
+												type="button"
+												onClick={() => setShowDeliveryModal(true)}
+												className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0"
+											>
+												<span>🚚 Request Home Delivery</span>
+											</button>
+										</div>
+
 										<div className="space-y-3">
 											{flatPrescriptions.map((presc: any, idx: number) => (
-												<div key={presc.id || idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-xs">
-													<div className="font-bold text-neutral-800">{presc.medicine_name}</div>
-													{presc.generic_name && (
-														<div className="text-[10px] text-neutral-400 mt-0.5">{presc.generic_name}</div>
-													)}
-													<div className="text-[10px] text-neutral-500 mt-1 font-mono">
-														{presc.dose} · {presc.frequency} · {presc.duration} ({presc.timing_instruction})
-													</div>
-													{presc.notes && (
-														<div className="text-[9px] text-neutral-400 mt-1.5 italic">
-															Note: {presc.notes}
+												<div key={presc.id || idx} className="p-3 bg-neutral-50 rounded-xl border border-neutral-100 text-xs flex items-center justify-between gap-3">
+													<div>
+														<div className="font-bold text-neutral-800">{presc.medicine_name}</div>
+														{presc.generic_name && (
+															<div className="text-[10px] text-neutral-400 mt-0.5">{presc.generic_name}</div>
+														)}
+														<div className="text-[10px] text-neutral-500 mt-1 font-mono">
+															{presc.dose} · {presc.frequency} · {presc.duration} ({presc.timing_instruction})
 														</div>
-													)}
+														{presc.notes && (
+															<div className="text-[9px] text-neutral-400 mt-1.5 italic">
+																Note: {presc.notes}
+															</div>
+														)}
+													</div>
 												</div>
 											))}
+										</div>
+
+										<div className="pt-2 border-t border-neutral-100">
+											<button
+												type="button"
+												onClick={() => setShowDeliveryModal(true)}
+												className="w-full py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+											>
+												<span>🚚 Order Home Delivery of Prescribed Medicine (15 / 30 Days)</span>
+											</button>
 										</div>
 									</div>
 								) : (
@@ -2187,6 +2218,20 @@ export default function PatientPreScreening() {
 							</div>
 						</div>
 					</div>
+				)}
+
+				{showDeliveryModal && (
+					<MedicineDeliveryModal
+						historyId={historyId || ""}
+						patientToken={patientToken || token}
+						patientName={historyDetails?.patient_name || "Patient"}
+						onClose={() => setShowDeliveryModal(false)}
+						onSuccess={() => {
+							if (historyId && patientToken) {
+								fetchPatientHistoryDetails(historyId, patientToken);
+							}
+						}}
+					/>
 				)}
 			</div>
 		</div>

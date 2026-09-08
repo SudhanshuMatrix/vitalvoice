@@ -565,6 +565,9 @@ export default function HealthHiveLanding() {
           <Link href="/login" className="text-neutral-500 hover:text-neutral-900 transition-colors">
             Doctor Portal
           </Link>
+          <Link href="/pharmacy-login" className="text-neutral-500 hover:text-neutral-900 transition-colors">
+            Pharmacy Login
+          </Link>
           {showInstallBtn && (
             <button
               onClick={handleInstallClick}
@@ -615,6 +618,13 @@ export default function HealthHiveLanding() {
               className="hover:text-orange-500 transition-colors py-3 border-b border-neutral-50"
             >
               Doctor Portal
+            </Link>
+            <Link 
+              href="/pharmacy-login" 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="hover:text-orange-500 transition-colors py-3 border-b border-neutral-50"
+            >
+              Pharmacy Login
             </Link>
             {showInstallBtn && (
               <button

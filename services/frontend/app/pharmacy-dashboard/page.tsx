@@ -224,121 +224,118 @@ export default function PharmacyDashboard() {
 	return (
 		<div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col font-sans">
 			{/* Navbar */}
-			<header className="bg-white border-b border-neutral-200 sticky top-0 z-40 px-4 sm:px-8 py-4 flex items-center justify-between shadow-2xs">
-				<div className="flex items-center gap-3">
-					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-lg font-bold tracking-tight">
-						<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-emerald-500">
+			<header className="bg-white border-b border-neutral-200 sticky top-0 z-40 px-3 sm:px-8 py-3 sm:py-4 shadow-2xs">
+				<div className="flex items-center justify-between gap-2 max-w-6xl mx-auto">
+					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base sm:text-lg font-bold tracking-tight shrink-0">
+						<span className="relative inline-block h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-emerald-500">
 							<span className="absolute inset-0 rounded-full bg-emerald-500 tv-pulse-dot" />
 						</span>
 						<span className="text-emerald-600">TRUE</span>
 						<span className="text-neutral-900 -ml-1">VOICE</span>
 					</Link>
-					<span className="text-neutral-300">|</span>
-					<div className="flex flex-col">
-						<span className="text-xs font-bold font-['Space_Grotesk'] text-neutral-800">{shopName}</span>
-						<span className="text-[10px] text-emerald-600 font-mono uppercase tracking-wider">Pharmacy Bidding Portal</span>
-					</div>
-				</div>
 
-				<div className="flex items-center gap-3">
-					<button
-						onClick={() => fetchOrders(token)}
-						className="px-3 py-1.5 text-xs font-bold text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer"
-					>
-						Refresh
-					</button>
-					<button
-						onClick={handleLogout}
-						className="px-3.5 py-1.5 text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors cursor-pointer"
-					>
-						Sign Out
-					</button>
+					<div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+						<button
+							onClick={() => fetchOrders(token)}
+							className="px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-bold text-neutral-600 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+						>
+							Refresh
+						</button>
+						<button
+							onClick={handleLogout}
+							className="px-2.5 py-1.5 sm:px-3.5 text-[11px] sm:text-xs font-bold text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+						>
+							Sign Out
+						</button>
+					</div>
 				</div>
 			</header>
 
 			{/* Main Container */}
-			<main className="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 md:p-8">
+			<main className="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 md:p-8">
 				{/* Top Stats Banner */}
-				<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-					<div className="bg-white border border-neutral-200 rounded-2xl p-5 shadow-2xs">
-						<span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Open Delivery Requests</span>
-						<div className="text-2xl sm:text-3xl font-bold font-['Space_Grotesk'] text-neutral-900 mt-1">
+				<div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5">
+					<div className="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
+						<span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-400">Open Delivery Requests</span>
+						<div className="text-xl sm:text-3xl font-bold font-['Space_Grotesk'] text-neutral-900 mt-1">
 							{openOrders.length}
 						</div>
-						<p className="text-xs text-neutral-500 mt-0.5">Patients waiting for bids</p>
+						<p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">Patients waiting for bids</p>
 					</div>
 
-					<div className="bg-white border border-neutral-200 rounded-2xl p-5 shadow-2xs">
-						<span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">My Placed Bids</span>
-						<div className="text-2xl sm:text-3xl font-bold font-['Space_Grotesk'] text-emerald-600 mt-1">
+					<div className="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
+						<span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-400">My Placed Bids</span>
+						<div className="text-xl sm:text-3xl font-bold font-['Space_Grotesk'] text-emerald-600 mt-1">
 							{myBidOrders.length}
 						</div>
-						<p className="text-xs text-neutral-500 mt-0.5">Orders bid by {shopName}</p>
+						<p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">Orders bid by {shopName}</p>
 					</div>
 
-					<div className="bg-white border border-neutral-200 rounded-2xl p-5 shadow-2xs">
-						<span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400">Orders Won</span>
-						<div className="text-2xl sm:text-3xl font-bold font-['Space_Grotesk'] text-emerald-700 mt-1">
+					<div className="bg-white border border-neutral-200 rounded-2xl p-4 sm:p-5 shadow-2xs">
+						<span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-neutral-400">Orders Won</span>
+						<div className="text-xl sm:text-3xl font-bold font-['Space_Grotesk'] text-emerald-700 mt-1">
 							{wonOrders.length}
 						</div>
-						<p className="text-xs text-neutral-500 mt-0.5">Lowest bid winner after 2h</p>
+						<p className="text-[11px] sm:text-xs text-neutral-500 mt-0.5">Lowest bid winner after 2h</p>
 					</div>
 				</div>
 
-				{/* Filter Tabs */}
-				<div className="flex items-center gap-2 border-b border-neutral-200 mb-6 pb-2">
+				{/* Filter Tabs (Segmented Control Pill Bar - Non-Scrollable) */}
+				<div className="grid grid-cols-3 gap-1 p-1 bg-neutral-200/70 rounded-2xl mb-6 w-full max-w-xl">
 					<button
 						onClick={() => setActiveTab("open")}
 						className={cn(
-							"px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer",
+							"py-2 px-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center truncate",
 							activeTab === "open"
 								? "bg-neutral-900 text-white shadow-xs"
-								: "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+								: "text-neutral-600 hover:text-neutral-900"
 						)}
 					>
-						Open Orders ({openOrders.length})
+						<span className="hidden sm:inline">Open Orders ({openOrders.length})</span>
+						<span className="sm:hidden">Open ({openOrders.length})</span>
 					</button>
 
 					<button
 						onClick={() => setActiveTab("my_bids")}
 						className={cn(
-							"px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer",
+							"py-2 px-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center truncate",
 							activeTab === "my_bids"
 								? "bg-neutral-900 text-white shadow-xs"
-								: "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+								: "text-neutral-600 hover:text-neutral-900"
 						)}
 					>
-						All Active Bids ({myBidOrders.length})
+						<span>My Bids ({myBidOrders.length})</span>
 					</button>
 
 					<button
 						onClick={() => setActiveTab("won")}
 						className={cn(
-							"px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer",
+							"py-2 px-1 text-[11px] sm:text-xs font-bold uppercase tracking-wider rounded-xl transition-all cursor-pointer text-center truncate",
 							activeTab === "won"
 								? "bg-emerald-600 text-white shadow-xs"
-								: "text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100"
+								: "text-neutral-600 hover:text-neutral-900"
 						)}
 					>
-						🏆 Won Orders ({wonOrders.length})
+						<span className="hidden sm:inline">🏆 Won Orders ({wonOrders.length})</span>
+						<span className="sm:hidden">🏆 Won ({wonOrders.length})</span>
 					</button>
 				</div>
 
 				{/* Order List */}
 				{loading ? (
-					<div className="py-16 text-center text-sm font-semibold text-neutral-400">Loading delivery requests...</div>
+					<div className="py-20 text-center text-sm font-semibold text-neutral-400">Loading delivery requests...</div>
 				) : displayedOrders.length === 0 ? (
-					<div className="bg-white border border-neutral-200 rounded-2xl p-12 text-center shadow-2xs">
-						<div className="w-12 h-12 rounded-full bg-neutral-100 text-neutral-400 flex items-center justify-center mx-auto mb-3">
+					<div className="bg-white border border-neutral-200/90 rounded-2xl py-16 sm:py-24 px-6 sm:px-12 text-center shadow-2xs">
+						<div className="w-16 h-16 rounded-full bg-neutral-100 border border-neutral-200/60 text-neutral-500 flex items-center justify-center mx-auto mb-4 text-2xl shadow-2xs">
 							📦
 						</div>
-						<h3 className="text-base font-bold text-neutral-800 font-['Space_Grotesk']">No orders found</h3>
-						<p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
+						<h3 className="text-lg font-bold text-neutral-900 font-['Space_Grotesk']">No orders found</h3>
+						<p className="text-sm text-neutral-500 mt-2 max-w-md mx-auto leading-relaxed">
 							{activeTab === "open"
 								? "There are currently no open patient medicine delivery requests in the network."
 								: activeTab === "my_bids"
-								? "You haven't bid on any active orders yet."
-								: "No orders won yet. Bids are evaluated 2 hours after order creation."}
+								? "You haven't placed a bid on any active delivery orders yet."
+								: "No orders won yet. Bids are evaluated 2 hours after patient order creation."}
 						</p>
 					</div>
 				) : (
