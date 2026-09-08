@@ -57,6 +57,8 @@ export default function PharmacyDashboard() {
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [activeTab, setActiveTab] = useState<"open" | "my_bids" | "won">("open");
+	const [locationQuery, setLocationQuery] = useState("");
+	const [bidFilter, setBidFilter] = useState<"all" | "no_bids" | "lowest_bid" | "highest_bid" | "closing_soon">("all");
 
 	// Bidding modal state
 	const [selectedOrder, setSelectedOrder] = useState<MedicineOrder | null>(null);
@@ -219,7 +221,28 @@ export default function PharmacyDashboard() {
 	const myBidOrders = orders.filter((o) => o.bid_count > 0);
 	const wonOrders = orders.filter((o) => o.status === "awarded" && o.winner_shop_name === shopName);
 
-	const displayedOrders = activeTab === "open" ? openOrders : activeTab === "my_bids" ? myBidOrders : wonOrders;
+	let displayedOrders = activeTab === "open" ? openOrders : activeTab === "my_bids" ? myBidOrders : wonOrders;
+
+	// Location filter
+	if (locationQuery.trim()) {
+		const q = locationQuery.toLowerCase().trim();
+		displayedOrders = displayedOrders.filter(
+			(o) =>
+				(o.delivery_address || "").toLowerCase().includes(q) ||
+				(o.patient_name || "").toLowerCase().includes(q)
+		);
+	}
+
+	// Bid filter & sorting
+	if (bidFilter === "no_bids") {
+		displayedOrders = displayedOrders.filter((o) => o.bid_count === 0);
+	} else if (bidFilter === "lowest_bid") {
+		displayedOrders = [...displayedOrders].sort((a, b) => (a.lowest_bid ?? 999999) - (b.lowest_bid ?? 999999));
+	} else if (bidFilter === "highest_bid") {
+		displayedOrders = [...displayedOrders].sort((a, b) => (b.lowest_bid ?? 0) - (a.lowest_bid ?? 0));
+	} else if (bidFilter === "closing_soon") {
+		displayedOrders = [...displayedOrders].sort((a, b) => new Date(a.bid_closes_at).getTime() - new Date(b.bid_closes_at).getTime());
+	}
 
 	return (
 		<div className="min-h-screen bg-neutral-50 text-neutral-900 flex flex-col font-sans">
@@ -319,6 +342,77 @@ export default function PharmacyDashboard() {
 						<span className="hidden sm:inline">🏆 Won Orders ({wonOrders.length})</span>
 						<span className="sm:hidden">🏆 Won ({wonOrders.length})</span>
 					</button>
+				</div>
+
+				{/* Filter & Search Bar */}
+				<div className="bg-white border border-neutral-200/90 rounded-2xl p-3.5 sm:p-4 mb-6 shadow-2xs space-y-3">
+					<div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+						{/* Location Search Input */}
+						<div className="relative flex-1">
+							<div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-neutral-400 text-xs">
+								📍
+							</div>
+							<input
+								type="text"
+								value={locationQuery}
+								onChange={(e) => setLocationQuery(e.target.value)}
+								placeholder="Filter by location or address (e.g. Sector 15, Delhi)..."
+								className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 pl-9 pr-9 py-2 text-xs text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all placeholder:text-neutral-400"
+							/>
+							{locationQuery && (
+								<button
+									type="button"
+									onClick={() => setLocationQuery("")}
+									className="absolute inset-y-0 right-0 pr-3 flex items-center text-xs font-bold text-neutral-400 hover:text-neutral-700 cursor-pointer"
+								>
+									✕
+								</button>
+							)}
+						</div>
+
+						{/* Bid Filter Dropdown */}
+						<div className="flex items-center gap-2 shrink-0">
+							<span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 hidden sm:inline">
+								Filter Bids:
+							</span>
+							<select
+								value={bidFilter}
+								onChange={(e) => setBidFilter(e.target.value as any)}
+								className="w-full sm:w-auto rounded-xl border border-neutral-300 bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-800 focus:bg-white focus:border-neutral-900 focus:outline-none cursor-pointer"
+							>
+								<option value="all">🔍 All Bids &amp; Orders</option>
+								<option value="lowest_bid">🏷️ Lowest Bid First</option>
+								<option value="highest_bid">💰 Highest Bid First</option>
+								<option value="closing_soon">⏱️ Closing Soonest</option>
+								<option value="no_bids">⚡ No Bids Yet (0 Bids)</option>
+							</select>
+						</div>
+					</div>
+
+					{/* Active Filter Badges */}
+					{(locationQuery || bidFilter !== "all") && (
+						<div className="flex items-center gap-2 pt-2 border-t border-neutral-100 text-xs flex-wrap">
+							<span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">Active Filters:</span>
+							{locationQuery && (
+								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10px] font-bold">
+									📍 "{locationQuery}"
+									<button onClick={() => setLocationQuery("")} className="hover:text-emerald-950 font-bold ml-1">✕</button>
+								</span>
+							)}
+							{bidFilter !== "all" && (
+								<span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-orange-50 border border-orange-200 text-orange-800 text-[10px] font-bold">
+									🏷️ {bidFilter.replace("_", " ").toUpperCase()}
+									<button onClick={() => setBidFilter("all")} className="hover:text-orange-950 font-bold ml-1">✕</button>
+								</span>
+							)}
+							<button
+								onClick={() => { setLocationQuery(""); setBidFilter("all"); }}
+								className="text-[10px] font-bold text-neutral-500 hover:text-neutral-900 underline ml-auto cursor-pointer"
+							>
+								Reset Filters
+							</button>
+						</div>
+					)}
 				</div>
 
 				{/* Order List */}

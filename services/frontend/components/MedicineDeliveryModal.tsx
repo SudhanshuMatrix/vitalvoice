@@ -56,6 +56,47 @@ export default function MedicineDeliveryModal({
 	const [submitting, setSubmitting] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [orderCreated, setOrderCreated] = useState<any>(null);
+	const [gettingGps, setGettingGps] = useState(false);
+
+	const handleFetchGpsLocation = () => {
+		if (!navigator.geolocation) {
+			setError("Geolocation is not supported by your browser");
+			return;
+		}
+		setGettingGps(true);
+		setError(null);
+
+		navigator.geolocation.getCurrentPosition(
+			async (position) => {
+				const lat = position.coords.latitude.toFixed(6);
+				const lng = position.coords.longitude.toFixed(6);
+
+				try {
+					const res = await fetch(
+						`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`
+					);
+					if (res.ok) {
+						const data = await res.json();
+						if (data && data.display_name) {
+							setDeliveryAddress(data.display_name);
+							setGettingGps(false);
+							return;
+						}
+					}
+				} catch (e) {
+					// fallback reverse geocode
+				}
+
+				setDeliveryAddress(`GPS Location: Lat ${lat}, Lng ${lng}`);
+				setGettingGps(false);
+			},
+			(err) => {
+				setGettingGps(false);
+				setError("Unable to retrieve GPS location. Please type your delivery address.");
+			},
+			{ enableHighAccuracy: true, timeout: 10000 }
+		);
+	};
 
 	// Load patient prescriptions
 	useEffect(() => {
@@ -360,9 +401,19 @@ export default function MedicineDeliveryModal({
 
 						{/* Step 3: Address & Phone */}
 						<div>
-							<label className="block text-[10px] font-bold tracking-wider uppercase text-neutral-500 mb-1">
-								Delivery Address *
-							</label>
+							<div className="flex items-center justify-between mb-1">
+								<label className="text-[10px] font-bold tracking-wider uppercase text-neutral-500">
+									Delivery Address *
+								</label>
+								<button
+									type="button"
+									onClick={handleFetchGpsLocation}
+									disabled={gettingGps}
+									className="text-[10px] font-bold text-orange-600 hover:text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200/80 px-2.5 py-0.5 rounded-lg transition-colors flex items-center gap-1 cursor-pointer disabled:bg-neutral-100 disabled:text-neutral-400"
+								>
+									<span>📍 {gettingGps ? "Detecting GPS..." : "Use Current GPS Location"}</span>
+								</button>
+							</div>
 							<textarea
 								required
 								rows={2}

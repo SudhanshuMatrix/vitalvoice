@@ -1505,22 +1505,13 @@ export default function PatientPreScreening() {
 								{/* Prescribed Medications */}
 								{flatPrescriptions.length > 0 ? (
 									<div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm space-y-4">
-										<div className="flex items-center justify-between gap-2 flex-wrap border-b border-neutral-100 pb-3">
-											<div>
-												<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
-													Prescribed Medications
-												</h3>
-												<p className="text-[10px] text-neutral-500 mt-0.5">
-													Prescribed by doctor for your consultation
-												</p>
-											</div>
-											<button
-												type="button"
-												onClick={() => setShowDeliveryModal(true)}
-												className="px-3.5 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm shrink-0"
-											>
-												<span>🚚 Request Home Delivery</span>
-											</button>
+										<div className="border-b border-neutral-100 pb-3">
+											<h3 className="text-xs font-bold uppercase tracking-wider text-neutral-400 font-['Space_Grotesk']">
+												Prescribed Medications
+											</h3>
+											<p className="text-[10px] text-neutral-500 mt-0.5">
+												Prescribed by doctor for your consultation
+											</p>
 										</div>
 
 										<div className="space-y-3">
