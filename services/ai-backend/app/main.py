@@ -213,7 +213,8 @@ async def patient_interview(
 	bg_tasks: BackgroundTasks,
 	audio: UploadFile = File(...),
 	language: str = Form("en"),
-	chat_history: str = Form("[]") # JSON list of messages
+	chat_history: str = Form("[]"), # JSON list of messages
+	image: UploadFile = File(None),  # Optional image uploaded during interview for AI visual analysis
 ):
 	try:
 		audio_bytes = await audio.read()
@@ -224,6 +225,26 @@ async def patient_interview(
 			raise e
 		logger.exception("Failed to read audio file")
 		raise HTTPException(status_code=500, detail=f"Failed to read audio file: {str(e)}")
+
+	# Read optional image for visual analysis
+	image_b64: str | None = None
+	image_mime: str = "image/jpeg"
+	if image is not None:
+		try:
+			image_bytes = await image.read()
+			if image_bytes:
+				import base64
+				image_b64 = base64.b64encode(image_bytes).decode("utf-8")
+				# Detect MIME type from upload; default to jpeg
+				ct = (image.content_type or "").lower()
+				if ct in ("image/png", "image/jpeg", "image/jpg", "image/webp", "image/gif"):
+					image_mime = ct
+				else:
+					image_mime = "image/jpeg"
+				logger.info("[Interview] Patient uploaded image for AI analysis: %s (%d bytes)", image.filename, len(image_bytes))
+		except Exception as e:
+			logger.warning("[Interview] Failed to read patient image — continuing without it: %s", str(e))
+			image_b64 = None
 
 	# 1. Transcribe Whisper (Groq)
 	try:
@@ -242,9 +263,15 @@ async def patient_interview(
 		logger.exception("Failed to parse chat history")
 		raise HTTPException(status_code=500, detail=f"Failed to parse chat history: {str(e)}")
 
-	# 2. Get Next Question
+	# 2. Get Next Question — use vision model if patient uploaded an image, else text-only
 	try:
-		next_question = nvidia_client.generate_next_question(messages, language=language)
+		if image_b64:
+			logger.info("[Interview] Routing to vision question generator (image present).")
+			next_question = nvidia_client.generate_next_question_with_image(
+				messages, image_b64=image_b64, mime_type=image_mime, language=language
+			)
+		else:
+			next_question = nvidia_client.generate_next_question(messages, language=language)
 	except Exception as e:
 		logger.exception("Question generation failed")
 		raise HTTPException(status_code=500, detail=f"Question generation failed: {str(e)}")
@@ -264,7 +291,8 @@ async def patient_interview(
 
 	return {
 		"transcript": transcript,
-		"next_question": next_question
+		"next_question": next_question,
+		"image_analysed": image_b64 is not None,
 	}
 
 # 3. Sparse Video Frame Analysis

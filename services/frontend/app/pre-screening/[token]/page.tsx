@@ -412,12 +412,18 @@ export default function PatientPreScreening() {
 	// Offline handling
 	const [isOnline, setIsOnline] = useState(true);
 	
-	// Upload state
+	// Upload state (for permanent document attachments)
 	const [uploading, setUploading] = useState(false);
 	const [uploadSuccess, setUploadSuccess] = useState(false);
 	const [selectedFile, setSelectedFile] = useState<File | null>(null);
 	const [uploadTitle, setUploadTitle] = useState("");
 	const [uploadType, setUploadType] = useState("x-ray"); // default to x-ray
+
+	// Inline interview image state — used for AI visual analysis during the interview (not stored as attachment)
+	const [interviewImage, setInterviewImage] = useState<File | null>(null);
+	const [interviewImagePreview, setInterviewImagePreview] = useState<string | null>(null);
+	const [imageUploadRequested, setImageUploadRequested] = useState(false);
+	const interviewImageInputRef = useRef<HTMLInputElement>(null);
 	
 	// Consent request state
 	const [accessRequests, setAccessRequests] = useState<any[]>([]);
@@ -825,6 +831,11 @@ export default function PatientPreScreening() {
 				formData.append("language", language);
 				formData.append("chat_history", JSON.stringify(chatHistory));
 
+				// Attach inline interview image for AI visual analysis if the patient selected one
+				if (interviewImage) {
+					formData.append("image", interviewImage, interviewImage.name);
+				}
+
 				const res = await fetch(`${BACKEND_HTTP}/api/pre-screening/${currentHistoryId}/interview`, {
 					method: "POST",
 					body: formData,
@@ -832,14 +843,28 @@ export default function PatientPreScreening() {
 
 				if (!res.ok) throw new Error("Interview service failed");
 				const data = await res.json();
-				
+
 				userText = data.transcript;
-				setAiQuestion(data.next_question);
+
+				// Strip [IMAGE_REQUESTED] tag from displayed question and trigger the upload banner
+				const rawQuestion: string = data.next_question || "";
+				const imageWasRequested = rawQuestion.includes("[IMAGE_REQUESTED]");
+				const cleanQuestion = rawQuestion.replace(/\[IMAGE_REQUESTED\]/g, "").trim();
+
+				if (imageWasRequested) {
+					setImageUploadRequested(true);
+				}
+
+				setAiQuestion(cleanQuestion);
 				setChatHistory((prev) => [
 					...prev,
 					{ role: "user", content: data.transcript },
-					{ role: "assistant", content: data.next_question },
+					{ role: "assistant", content: cleanQuestion },
 				]);
+
+				// Reset interview image after submission (whether or not it was sent)
+				setInterviewImage(null);
+				setInterviewImagePreview(null);
 			} else if (userText.trim().length > 0) {
 				// Text submission (fallback)
 				// We call the interview api by mock posting empty audio or just text completion
@@ -945,6 +970,26 @@ export default function PatientPreScreening() {
 			mediaRecorderRef.current.stop();
 			setIsRecording(false);
 		}
+	};
+
+	// Handler for selecting an image to send to the AI during the interview
+	const handleInterviewImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const file = e.target.files?.[0];
+		if (!file) return;
+		setInterviewImage(file);
+		// Create an object URL for preview thumbnail
+		const url = URL.createObjectURL(file);
+		setInterviewImagePreview(url);
+		// Clear the [IMAGE_REQUESTED] banner now that the patient has picked an image
+		setImageUploadRequested(false);
+		// Reset input value so the same file can be re-selected if cleared
+		if (interviewImageInputRef.current) interviewImageInputRef.current.value = "";
+	};
+
+	const clearInterviewImage = () => {
+		if (interviewImagePreview) URL.revokeObjectURL(interviewImagePreview);
+		setInterviewImage(null);
+		setInterviewImagePreview(null);
 	};
 
 	// Record/Attachment Upload Handler
@@ -1844,29 +1889,111 @@ export default function PatientPreScreening() {
 									</div>
 								)}
 
-								{/* Text input fallback */}
-								<div className="flex items-center gap-2 border-t border-neutral-100 pt-4">
-									<input
-										type="text"
-										value={patientAnswerText}
-										onChange={(e) => setPatientAnswerText(e.target.value)}
-										placeholder="Or type your response..."
-										className="flex-1 h-9 rounded-lg border border-neutral-200 px-3.5 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-0"
-										disabled={isProcessing}
-									/>
-									<button
-										onClick={() => submitAnswer(undefined, patientAnswerText)}
-										disabled={isProcessing || !patientAnswerText.trim()}
-										className="h-9 rounded-lg bg-neutral-950 text-white px-4 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors shrink-0"
-										aria-label={t.submit}
-									>
-										<span className="hidden sm:inline">{t.submit}</span>
-										<span className="sm:hidden">Send</span>
-										<svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
-											<path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
-										</svg>
-									</button>
-								</div>
+				{/* AI Image Request Banner — shown when AI signals [IMAGE_REQUESTED] */}
+				{imageUploadRequested && !interviewImage && (
+					<div className="flex items-start gap-3 bg-orange-50 border border-orange-200 rounded-xl px-3.5 py-3 text-xs">
+						<span className="text-orange-500 text-lg shrink-0">📷</span>
+						<div className="flex-1 min-w-0">
+							<div className="font-bold text-orange-800 text-[11px] uppercase tracking-wide mb-0.5">Photo Requested</div>
+							<p className="text-orange-700 leading-snug">
+								The assistant is asking for a photo. Tap the camera button below to take or upload an image.
+							</p>
+						</div>
+						<button
+							type="button"
+							onClick={() => setImageUploadRequested(false)}
+							className="text-orange-400 hover:text-orange-700 shrink-0 text-xs p-0.5"
+							aria-label="Dismiss"
+						>✕</button>
+					</div>
+				)}
+
+				{/* Interview Image Upload — camera button + preview */}
+				<div className="flex items-center gap-2">
+					{/* Hidden file input */}
+					<input
+						ref={interviewImageInputRef}
+						type="file"
+						accept="image/*"
+						capture="environment"
+						className="hidden"
+						onChange={handleInterviewImageSelect}
+					/>
+
+					{/* Camera / image select button */}
+					<button
+						type="button"
+						onClick={() => interviewImageInputRef.current?.click()}
+						disabled={isProcessing}
+						className={cn(
+							"h-9 rounded-lg px-3 text-[10px] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors shrink-0 border",
+							imageUploadRequested && !interviewImage
+								? "bg-orange-500 text-white border-orange-600 hover:bg-orange-600 animate-pulse"
+								: interviewImage
+								? "bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-100"
+								: "bg-neutral-50 text-neutral-500 border-neutral-200 hover:bg-neutral-100"
+						)}
+						title="Upload an image for the AI to analyse"
+					>
+						<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+							<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+							<circle cx="12" cy="13" r="4" />
+						</svg>
+						<span className="hidden sm:inline">{interviewImage ? "Change Photo" : "Add Photo"}</span>
+					</button>
+
+					{/* Image preview thumbnail with clear button */}
+					{interviewImage && interviewImagePreview && (
+						<div className="flex items-center gap-2 bg-emerald-50 border border-emerald-200 rounded-lg px-2 py-1">
+							{/* eslint-disable-next-line @next/next/no-img-element */}
+							<img
+								src={interviewImagePreview}
+								alt="Selected"
+								className="h-7 w-7 rounded object-cover border border-emerald-300 shrink-0"
+							/>
+							<span className="text-[10px] text-emerald-700 font-bold truncate max-w-[100px]" title={interviewImage.name}>
+								{interviewImage.name}
+							</span>
+							<button
+								type="button"
+								onClick={clearInterviewImage}
+								className="text-emerald-500 hover:text-red-600 transition-colors shrink-0 text-xs"
+								aria-label="Remove image"
+							>✕</button>
+						</div>
+					)}
+
+					{/* "Will be sent with next answer" hint */}
+					{interviewImage && (
+						<span className="text-[9px] text-emerald-600 font-bold uppercase tracking-wider hidden sm:inline">
+							Will be sent with your next answer
+						</span>
+					)}
+				</div>
+
+				{/* Text input fallback */}
+				<div className="flex items-center gap-2 border-t border-neutral-100 pt-4">
+					<input
+						type="text"
+						value={patientAnswerText}
+						onChange={(e) => setPatientAnswerText(e.target.value)}
+						placeholder="Or type your response..."
+						className="flex-1 h-9 rounded-lg border border-neutral-200 px-3.5 text-xs focus:border-neutral-900 focus:outline-none bg-white min-w-0"
+						disabled={isProcessing}
+					/>
+					<button
+						onClick={() => submitAnswer(undefined, patientAnswerText)}
+						disabled={isProcessing || !patientAnswerText.trim()}
+						className="h-9 rounded-lg bg-neutral-950 text-white px-4 text-[10px] font-bold uppercase tracking-wider hover:bg-neutral-800 disabled:bg-neutral-300 flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors shrink-0"
+						aria-label={t.submit}
+					>
+						<span className="hidden sm:inline">{t.submit}</span>
+						<span className="sm:hidden">Send</span>
+						<svg className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+							<path strokeLinecap="round" strokeLinejoin="round" d="M6 12L3.269 3.126A59.768 59.768 0 0121.485 12 59.77 59.77 0 013.27 20.876L5.999 12zm0 0h7.5" />
+						</svg>
+					</button>
+				</div>
 
 								{/* Conversation History */}
 								{chatHistory.length > 0 && (

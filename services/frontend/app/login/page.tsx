@@ -68,6 +68,12 @@ export default function DoctorLogin() {
 					>
 						Patient Login
 					</Link>
+					<Link
+						href="/pharmacy-login"
+						className="flex-1 py-2 px-1 text-center rounded-lg text-neutral-500 hover:text-neutral-900 transition-colors whitespace-nowrap overflow-hidden text-ellipsis"
+					>
+						Pharmacy Portal
+					</Link>
 				</div>
 
 				<div className="flex flex-col items-center text-center mb-6">

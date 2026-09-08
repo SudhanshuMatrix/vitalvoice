@@ -170,7 +170,33 @@ func main() {
 	})
 	mux.HandleFunc("/api/medicines/search", SearchMedicines)
 
-	// Attachments
+	// Pharmacy portal auth
+	mux.HandleFunc("/auth/pharmacy/signup", PharmacySignup)
+	mux.HandleFunc("/auth/pharmacy/login", PharmacyLogin)
+	mux.HandleFunc("/api/pharmacy/profile", func(w http.ResponseWriter, r *http.Request) {
+		AuthMiddleware(http.HandlerFunc(GetPharmacyProfile)).ServeHTTP(w, r)
+	})
+
+	// Patient prescriptions for delivery popup pre-fill
+	mux.HandleFunc("/api/patient/prescriptions", GetPatientPrescriptions)
+
+	// Medicine delivery orders
+	mux.HandleFunc("/api/medicine-orders", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost {
+			CreateMedicineOrder(w, r)
+		} else if r.Method == http.MethodGet {
+			rWithAuth := tryParseAuth(r)
+			ListMedicineOrders(w, rWithAuth)
+		} else {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		}
+	})
+	mux.HandleFunc("/api/medicine-orders/", func(w http.ResponseWriter, r *http.Request) {
+		rWithAuth := tryParseAuth(r)
+		HandleMedicineOrdersSubroutes(w, rWithAuth)
+	})
+
+
 	mux.HandleFunc("/api/attachments/upload", UploadAttachment)
 	mux.HandleFunc("/api/attachments/", func(w http.ResponseWriter, r *http.Request) {
 		rWithAuth := tryParseAuth(r)

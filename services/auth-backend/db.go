@@ -227,6 +227,52 @@ func runMigrations() error {
 			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
 		);`,
 		`CREATE INDEX IF NOT EXISTS idx_ambulance_calls_history ON ambulance_calls(health_history_id);`,
+
+		// --- Medicine Home Delivery / Pharmacy Portal ---
+		`CREATE TABLE IF NOT EXISTS pharmacy_profiles (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			shop_name VARCHAR(255) NOT NULL,
+			license_no VARCHAR(100) NOT NULL,
+			address TEXT NOT NULL,
+			city VARCHAR(100) NOT NULL,
+			phone VARCHAR(20) NOT NULL,
+			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS medicine_orders (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			health_history_id UUID NOT NULL REFERENCES histories(id) ON DELETE CASCADE,
+			prescription_id UUID NOT NULL REFERENCES prescriptions(id) ON DELETE CASCADE,
+			patient_name VARCHAR(255) NOT NULL,
+			delivery_address TEXT NOT NULL,
+			phone VARCHAR(20) NOT NULL,
+			supply_days INT NOT NULL DEFAULT 30,
+			items_snapshot JSONB NOT NULL DEFAULT '[]',
+			status VARCHAR(50) NOT NULL DEFAULT 'open',
+			awarded_bid_id UUID,
+			bid_closes_at TIMESTAMPTZ NOT NULL,
+			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+		);`,
+
+		`CREATE TABLE IF NOT EXISTS medicine_bids (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			order_id UUID NOT NULL REFERENCES medicine_orders(id) ON DELETE CASCADE,
+			pharmacy_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+			shop_name VARCHAR(255) NOT NULL DEFAULT '',
+			medicine_cost NUMERIC(10,2) NOT NULL,
+			delivery_cost NUMERIC(10,2) NOT NULL,
+			total_cost NUMERIC(10,2) NOT NULL,
+			notes TEXT,
+			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+			UNIQUE(order_id, pharmacy_id)
+		);`,
+
+		`CREATE INDEX IF NOT EXISTS idx_medicine_orders_history ON medicine_orders(health_history_id);`,
+		`CREATE INDEX IF NOT EXISTS idx_medicine_orders_status ON medicine_orders(status);`,
+		`CREATE INDEX IF NOT EXISTS idx_medicine_bids_order ON medicine_bids(order_id);`,
+		`CREATE INDEX IF NOT EXISTS idx_medicine_bids_pharmacy ON medicine_bids(pharmacy_id);`,
+		`ALTER TABLE medicine_orders ADD COLUMN IF NOT EXISTS awarded_bid_id UUID;`,
 	}
 
 	for _, query := range queries {

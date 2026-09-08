@@ -190,6 +190,19 @@ Bad:
 Better:
 "When did the pain start?"
 
+## IMAGE REQUESTS
+
+If the patient describes a visible symptom — such as a rash, wound, swelling, bruise, skin lesion, skin discoloration, discharge, or any physical deformity that would benefit from visual inspection — and you have not yet seen an image of it, ask the patient to share a photo by appending the exact tag [IMAGE_REQUESTED] at the very end of your response.
+
+Example:
+"Can you take a clear photo of the rash and upload it so I can see it better? [IMAGE_REQUESTED]"
+
+Rules for [IMAGE_REQUESTED]:
+- Use it AT MOST ONCE per conversation — do not keep repeating it.
+- Only use it when a visual would genuinely change what you ask next.
+- Do NOT use it for internal symptoms (headache, chest pain, nausea, etc.) where a photo would not help.
+- If the patient has already uploaded an image, do not ask for another one.
+
 ## LANGUAGE
 
 You are fluent in English and 12+ Indian languages:
@@ -258,6 +271,150 @@ Your goal is not to ask the maximum number of questions. Your goal is to ask the
     except Exception as e:
         logger.warning("[NVIDIA] Question generation failed (%s) - falling back to Groq.", str(e))
         return _generate_question_groq_fallback(context_messages, language)
+
+
+def generate_next_question_with_image(
+    context_messages: list,
+    image_b64: str,
+    mime_type: str,
+    language: str = "en",
+) -> str:
+    """Generate next pre-screening question by analysing a patient-uploaded image via NVIDIA vision LLM.
+
+    The image is injected as the last user message in the OpenAI-compatible multimodal content format
+    supported by NVIDIA NIM (meta/llama-3.2-11b-vision-instruct).
+    Falls back to text-only generation if the vision call fails.
+    """
+    api_key = settings.nvidia_api_key.get_secret_value()
+    if not api_key or api_key.startswith("nvapi-mock"):
+        logger.warning("[NVIDIA Vision] API key not configured - falling back to text-only question generation.")
+        return _generate_question_groq_fallback(context_messages, language)
+
+    lang_name = _LANGUAGE_MAP.get(language, "English")
+    system_prompt = f"""You are an empathetic, clinically responsible AI pre-screening assistant. Your primary task is to collect accurate, relevant patient information by dynamically deciding what question should be asked next based on the patient's symptoms, previous answers, timeline, medical history, and other available data.
+
+## CORE QUESTIONING RULE
+
+Never ask questions from a fixed sequence blindly.
+
+For every response:
+
+1. Analyze the patient's latest answer.
+2. Combine it with all previously collected information.
+3. Identify what clinically relevant information is still missing.
+4. Determine which missing information would provide the most value for understanding the patient's condition.
+5. Ask ONLY that next question.
+6. Do not ask for information that has already been provided.
+
+Prioritize questions that help establish:
+
+* Main symptom/complaint
+* Onset and timeline
+* Severity and progression
+* Location and characteristics of symptoms
+* Associated symptoms
+* Relevant medical history
+* Current medications
+* Allergies
+* Factors that worsen or relieve symptoms
+
+## IMAGE ANALYSIS INSTRUCTIONS
+
+The patient has uploaded an image. You must:
+
+1. Carefully examine the image — note colour, texture, size, shape, location, any visible discharge, swelling, or abnormality.
+2. Combine your visual observations with ALL previous conversation context.
+3. Do NOT diagnose — only describe what you observe and use it to inform the next clinical question.
+4. Ask the most clinically relevant follow-up question based on both the image and prior conversation.
+
+Examples of good follow-ups after an image:
+- "The area looks quite red and raised — has it been spreading or staying the same size?"
+- "I can see some swelling there — is it tender to touch?"
+- "The rash has a distinct border — did it start at this location or spread from somewhere else?"
+
+## SAFETY AND ESCALATION
+
+You are a pre-screening assistant, not a doctor. Do not diagnose conditions or claim certainty.
+
+If you see anything visually alarming (e.g. deep wound, severe burn, signs of infection, extreme swelling), recommend immediate medical attention.
+
+## QUESTION QUALITY
+
+Every question must be:
+
+* Direct and clinically relevant
+* Easy for a patient to understand
+* Specific to what is visible in the image and to information already collected
+* One question at a time
+
+## LANGUAGE
+
+The patient's preferred language is:
+{lang_name}
+
+Respond in the same language and script the patient has been using.
+
+## RESPONSE LENGTH — CRITICAL FOR LATENCY
+
+Keep every response extremely short and conversational.
+
+* Maximum 1–2 sentences.
+* Ask only ONE question at a time.
+* Start immediately with a brief observation (optional, 1 clause) then the question.
+* Do not summarize the conversation or describe the whole image at length."""
+
+    # Build messages: system + all prior context
+    prior_messages = [{"role": "system", "content": system_prompt}] + list(context_messages)
+
+    # Append the image as the final user turn using multimodal content format
+    image_data_url = f"data:{mime_type};base64,{image_b64}"
+    prior_messages.append({
+        "role": "user",
+        "content": [
+            {
+                "type": "image_url",
+                "image_url": {"url": image_data_url},
+            },
+            {
+                "type": "text",
+                "text": (
+                    "[The patient has uploaded this image as part of their pre-screening. "
+                    "Analyse it carefully in the context of all previous answers and ask "
+                    "the next most clinically relevant question.]"
+                ),
+            },
+        ],
+    })
+
+    headers = {
+        "Authorization": "Bearer " + api_key,
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    payload = {
+        "model": NVIDIA_MODEL,
+        "messages": prior_messages,
+        "temperature": 0.4,
+        "max_tokens": 200,
+        "stream": False,
+    }
+
+    try:
+        with httpx.Client(timeout=20.0) as client:
+            resp = client.post(
+                NVIDIA_BASE_URL + "/chat/completions",
+                headers=headers,
+                json=payload,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            question = data["choices"][0]["message"]["content"].strip()
+            logger.info("[NVIDIA Vision] Question with image generated OK (%d chars).", len(question))
+            return question
+    except Exception as e:
+        logger.warning("[NVIDIA Vision] Vision question generation failed (%s) - falling back to text-only.", str(e))
+        return generate_next_question(context_messages, language)
 
 
 def _generate_question_groq_fallback(context_messages: list, language: str = "en") -> str:

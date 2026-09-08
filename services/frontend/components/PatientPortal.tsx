@@ -5,6 +5,8 @@ import Link from "next/link";
 import { BACKEND_HTTP } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+import MedicineDeliveryModal from "./MedicineDeliveryModal";
+
 interface HistoryRecord {
   id: string;
   condition_category: string;
@@ -13,6 +15,18 @@ interface HistoryRecord {
   last_update: string;
   active_call_room_id?: string;
   triage_level?: string;
+}
+
+interface DeliveryOrder {
+  id: string;
+  patient_name: string;
+  delivery_address: string;
+  supply_days: number;
+  status: string;
+  bid_closes_at: string;
+  bid_count: number;
+  lowest_bid?: number;
+  winner_shop_name?: string;
 }
 
 interface PatientPortalProps {
@@ -28,6 +42,8 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
   const [error, setError] = useState<string | null>(null);
   const [histories, setHistories] = useState<HistoryRecord[]>([]);
   const [patientName, setPatientName] = useState<string>("");
+  const [deliveryModalHist, setDeliveryModalHist] = useState<HistoryRecord | null>(null);
+  const [patientOrders, setPatientOrders] = useState<DeliveryOrder[]>([]);
 
   // Check saved session on mount
   useEffect(() => {
@@ -41,6 +57,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
           setHistories(parsed);
           setPatientName(parsed[0]?.patient_name || "Patient");
           setStep("verified");
+          fetchPatientOrders(parsed[0]?.patient_token);
         }
       } catch (e) {
         localStorage.removeItem("truevoice_patient_aadhaar");
@@ -48,6 +65,20 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
       }
     }
   }, []);
+
+  const fetchPatientOrders = async (pToken?: string) => {
+    const tokenToUse = pToken || histories[0]?.patient_token;
+    if (!tokenToUse) return;
+    try {
+      const res = await fetch(`${BACKEND_HTTP}/api/medicine-orders?patient_token=${tokenToUse}`);
+      if (res.ok) {
+        const data = await res.json();
+        setPatientOrders(data || []);
+      }
+    } catch (e) {
+      // ignore
+    }
+  };
 
   const formatAadhaar = (val: string) => {
     const digits = val.replace(/\D/g, "").slice(0, 12);
@@ -360,7 +391,7 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         {hist.active_call_room_id && (
                           <Link
                             href={`/online/patient/${hist.active_call_room_id}`}
@@ -370,6 +401,13 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                             <span>Join Live Room</span>
                           </Link>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => setDeliveryModalHist(hist)}
+                          className="px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shadow-2xs"
+                        >
+                          <span>🚚 Order Delivery</span>
+                        </button>
                         <Link
                           href={`/pre-screening/${hist.patient_token}`}
                           className="px-3 py-1.5 rounded-lg bg-neutral-950 hover:bg-neutral-800 text-white text-xs font-bold transition-colors flex items-center gap-1"
@@ -384,7 +422,69 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
                   ))}
                 </div>
               </div>
+
+              {/* Medicine Home Delivery Track Orders Section */}
+              {patientOrders.length > 0 && (
+                <div className="pt-4 border-t border-neutral-200">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 mb-3 flex items-center gap-2">
+                    <span>🚚 Your Medicine Home Delivery Orders ({patientOrders.length})</span>
+                  </h4>
+                  <div className="space-y-3 max-h-60 overflow-y-auto pr-1">
+                    {patientOrders.map((ord) => (
+                      <div
+                        key={ord.id}
+                        className="p-3.5 rounded-xl border border-neutral-200 bg-neutral-50 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-neutral-900">{ord.supply_days} Days Supply</span>
+                            <span className="text-neutral-400">·</span>
+                            <span className="text-neutral-600">{ord.delivery_address}</span>
+                          </div>
+                          <div className="text-[11px] text-neutral-500 mt-0.5">
+                            {ord.bid_count} shop bid(s) received
+                            {ord.lowest_bid != null && (
+                              <span className="ml-2 font-bold text-emerald-600">
+                                Lowest Bid: ₹{ord.lowest_bid.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0">
+                          {ord.status === "open" ? (
+                            <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-amber-100 text-amber-800 border border-amber-300">
+                              ⏱️ Bidding Active (2h window)
+                            </span>
+                          ) : ord.status === "awarded" ? (
+                            <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-300">
+                              ✓ Won by: {ord.winner_shop_name || "Lowest Bid Shop"}
+                            </span>
+                          ) : (
+                            <span className="px-2.5 py-1 text-[10px] font-bold rounded-lg bg-neutral-200 text-neutral-700">
+                              {ord.status}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
+          )}
+
+          {/* Delivery Request Modal */}
+          {deliveryModalHist && (
+            <MedicineDeliveryModal
+              historyId={deliveryModalHist.id}
+              patientToken={deliveryModalHist.patient_token}
+              patientName={deliveryModalHist.patient_name}
+              onClose={() => setDeliveryModalHist(null)}
+              onSuccess={() => {
+                fetchPatientOrders(deliveryModalHist.patient_token);
+              }}
+            />
           )}
         </div>
       </div>
