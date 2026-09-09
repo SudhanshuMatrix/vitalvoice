@@ -78,7 +78,7 @@ export default function DoctorSignup() {
 						<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-orange-500">
 							<span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
 						</span>
-						<span className="text-orange-500">TRUE</span>
+						<span className="text-orange-500">VITAL</span>
 						<span className="text-neutral-900 -ml-2">VOICE</span>
 					</div>
 					<h2 className="text-xl sm:text-2xl font-bold font-['Space_Grotesk']">Create Clinician Profile</h2>

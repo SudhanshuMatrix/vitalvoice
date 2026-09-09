@@ -167,7 +167,7 @@ export default function Dashboard({
               <span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
                 <span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
               </span>
-              <span className="text-orange-500">TRUE</span>
+              <span className="text-orange-500">VITAL</span>
               <span className="text-neutral-900 -ml-2">VOICE</span>
             </Link>
             <span className="hidden md:inline-block h-4 w-px bg-neutral-200" />

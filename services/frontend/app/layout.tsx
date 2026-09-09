@@ -21,8 +21,11 @@ export const metadata: Metadata = {
     "An AI-driven pre-screening and health timeline system for patients and doctors, powered by VITALVOICE AI.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/favicon.ico",
-    shortcut: "/favicon.ico",
+    icon: [
+      { url: "/images/logo/logo.jpeg", type: "image/jpeg" },
+      { url: "/favicon.ico" },
+    ],
+    shortcut: "/images/logo/logo.jpeg",
     apple: "/apple-icon.png",
   },
   appleWebApp: {
