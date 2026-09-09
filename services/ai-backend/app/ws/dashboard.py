@@ -6,7 +6,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.rooms import rooms as rooms_mgr
 
-logger = logging.getLogger("truevoice.dashboard")
+logger = logging.getLogger("vitalvoice.dashboard")
 
 REPLAY_LIMIT = 100
 

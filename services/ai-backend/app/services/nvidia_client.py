@@ -3,7 +3,7 @@ import logging
 import httpx
 from app.config import settings
 
-logger = logging.getLogger("truevoice.nvidia")
+logger = logging.getLogger("vitalvoice.nvidia")
 
 NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 NVIDIA_MODEL = "meta/llama-3.2-11b-vision-instruct"

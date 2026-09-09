@@ -1,4 +1,4 @@
-"""Test-only debug endpoints. Only mounted when TRUEVOICE_TEST_MODE=1.
+"""Test-only debug endpoints. Only mounted when VITALVOICE_TEST_MODE=1.
 
 NOT safe for production — allows anyone to inject arbitrary events into any
 room. The env-flag gate prevents them from being mounted at all when the
@@ -23,4 +23,4 @@ def emit_event(room_id: str, event: dict) -> dict:
 
 
 def is_enabled() -> bool:
-    return os.environ.get("TRUEVOICE_TEST_MODE") == "1"
+    return os.environ.get("VITALVOICE_TEST_MODE") == "1"

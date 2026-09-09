@@ -3,7 +3,7 @@ import logging
 import time
 from uuid import uuid4
 
-logger = logging.getLogger("truevoice.speechmatics")
+logger = logging.getLogger("vitalvoice.speechmatics")
 
 _default_client_factory = None
 

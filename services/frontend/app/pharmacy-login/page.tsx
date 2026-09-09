@@ -83,12 +83,14 @@ export default function PharmacyLogin() {
 			<main className="flex-1 flex flex-col items-center justify-center p-4 sm:p-6 relative z-10 my-auto">
 				<div className="w-full max-w-md bg-white border border-neutral-200/90 rounded-2xl p-5 sm:p-8 shadow-sm">
 					<div className="flex flex-col items-center text-center mb-6">
-						<div className="flex items-center gap-2 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-1">
-							<span className="relative inline-block h-2.5 w-2.5 rounded-full bg-emerald-500">
-								<span className="absolute inset-0 rounded-full bg-emerald-500 tv-pulse-dot" />
-							</span>
-							<span className="text-emerald-600">TRUE</span>
-							<span className="text-neutral-900 -ml-2">VOICE</span>
+						<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-lg font-bold tracking-tight mb-1">
+							<img
+								src="/images/logo/logo.jpeg"
+								alt="VITALVOICE Logo"
+								className="h-5 w-5 rounded object-cover shrink-0"
+							/>
+							<span className="text-orange-500 ml-1">VITAL</span>
+							<span className="text-neutral-900 -ml-1">VOICE</span>
 						</div>
 						<h2 className="text-xl sm:text-2xl font-bold font-['Space_Grotesk']">
 							{mode === "login" ? "Medical Shop Sign In" : "Register Pharmacy Shop"}

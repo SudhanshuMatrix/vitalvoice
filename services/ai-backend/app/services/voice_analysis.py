@@ -6,7 +6,7 @@ import soundfile as sf
 import httpx
 from app.config import settings
 
-logger = logging.getLogger("truevoice.voice_analysis")
+logger = logging.getLogger("vitalvoice.voice_analysis")
 
 def analyze_audio_features(audio_data: bytes) -> dict:
 	"""Extract voice features using librosa (energy, pitch, speaking rate, pause ratio)."""

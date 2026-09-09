@@ -17,7 +17,7 @@ var jwtKey = []byte(getJWTSecret())
 func getJWTSecret() string {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
-		return "truevoice-default-secret-key-super-secure"
+		return "vitalvoice-default-secret-key-super-secure"
 	}
 	return secret
 }

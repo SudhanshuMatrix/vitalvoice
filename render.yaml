@@ -1,7 +1,7 @@
 services:
   # 1. Python FastAPI AI Service
   - type: web
-    name: truevoice-ai
+    name: vitalvoice-ai
     env: python
     rootDir: services/ai-backend
     buildCommand: pip install -r requirements.txt
@@ -21,17 +21,17 @@ services:
         value: "true"
       - key: GO_BACKEND_URL
         fromService:
-          name: truevoice-backend
+          name: vitalvoice-backend
           type: web
           property: hostport
 
   # 2. Go Backend Service
   - type: web
-    name: truevoice-backend
+    name: vitalvoice-backend
     env: go
     rootDir: services/auth-backend
-    buildCommand: go build -o truevoice-backend
-    startCommand: ./truevoice-backend
+    buildCommand: go build -o vitalvoice-backend
+    startCommand: ./vitalvoice-backend
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -39,7 +39,7 @@ services:
         generateValue: true
       - key: AI_SERVICE_URL
         fromService:
-          name: truevoice-ai
+          name: vitalvoice-ai
           type: web
           property: hostport
       - key: PORT
@@ -55,7 +55,7 @@ services:
 
   # 3. Next.js Frontend
   - type: web
-    name: truevoice-frontend
+    name: vitalvoice-frontend
     env: node
     rootDir: services/frontend
     buildCommand: npm install && npm run build
@@ -63,15 +63,15 @@ services:
     envVars:
       - key: NEXT_PUBLIC_BACKEND_HTTP_URL
         fromService:
-          name: truevoice-backend
+          name: vitalvoice-backend
           type: web
           property: hostport
       - key: NEXT_PUBLIC_BACKEND_WS_URL
         sync: false
       - key: NEXT_PUBLIC_AI_ASSISTANT_NAME
-        value: "TrueVoice AI Assistant"
+        value: "VitalVoice AI Assistant"
       - key: AI_SERVICE_URL
         fromService:
-          name: truevoice-ai
+          name: vitalvoice-ai
           type: web
           property: hostport

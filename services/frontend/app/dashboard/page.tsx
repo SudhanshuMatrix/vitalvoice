@@ -1474,7 +1474,7 @@ export default function DoctorDashboard() {
 				<div className="flex items-center gap-2 sm:gap-6 min-w-0">
 					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
 						<img
-							src="/icon.svg"
+							src="/images/logo/logo.jpeg"
 							alt="VITALVOICE Logo"
 							className="h-5 w-5 rounded object-cover shrink-0"
 						/>

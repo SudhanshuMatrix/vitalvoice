@@ -20,7 +20,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.rooms import rooms as rooms_mgr
 
-logger = logging.getLogger("truevoice.signal")
+logger = logging.getLogger("vitalvoice.signal")
 
 MAX_PARTICIPANTS = 4
 

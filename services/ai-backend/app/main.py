@@ -19,10 +19,10 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 app = FastAPI(title="VITALVOICE AI Service")
 
 origins = [
-	"https://truevoice-utbp.onrender.com",
-	"https://truevoice-utbp.onrender.com/",
-	"https://truevoice-backend-8vlw.onrender.com",
-	"https://truevoice-backend-8vlw.onrender.com/",
+	"https://vitalvoice-utbp.onrender.com",
+	"https://vitalvoice-utbp.onrender.com/",
+	"https://vitalvoice-backend-8vlw.onrender.com",
+	"https://vitalvoice-backend-8vlw.onrender.com/",
 	"http://localhost:3000",
 	"http://127.0.0.1:3000",
 	"http://localhost:5000",
@@ -74,7 +74,7 @@ from app.ws.audio import router as audio_router
 
 @app.on_event("startup")
 def _log_startup() -> None:
-	logger.info("TrueVoice AI Service starting")
+	logger.info("VitalVoice AI Service starting")
 	for name, masked in log_key_presence(settings).items():
 		logger.info("%s loaded: %s", name, masked)
 

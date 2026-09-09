@@ -16,7 +16,7 @@ var DB *sql.DB
 func InitDB() error {
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
-		dbURL = "postgres://postgres:postgres@localhost:5432/truevoice?sslmode=disable"
+		dbURL = "postgres://postgres:postgres@localhost:5432/vitalvoice?sslmode=disable"
 		log.Printf("DATABASE_URL not set. Defaulting to %s", dbURL)
 	}
 

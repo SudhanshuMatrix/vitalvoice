@@ -1,7 +1,7 @@
 import logging
 import time
 
-logger = logging.getLogger("truevoice.video_analysis")
+logger = logging.getLogger("vitalvoice.video_analysis")
 
 def analyze_video_frame(image_bytes: bytes) -> dict:
 	"""Analyze image bytes for face mesh/discomfort cues, with graceful fallbacks."""

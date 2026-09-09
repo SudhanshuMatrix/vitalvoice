@@ -35,7 +35,7 @@ load_dotenv()
 processes = []
 
 def signal_handler(sig, frame):
-    print("\n==> Stopping all services (TrueVoice)...")
+    print("\n==> Stopping all services (VitalVoice)...")
     for p in processes:
         try:
             # Terminate process group or process

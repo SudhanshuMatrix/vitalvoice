@@ -9,7 +9,7 @@ from app.rooms import rooms as rooms_mgr
 from app.services.distributor import AudioDistributor
 from app.services.speechmatics import SpeechmaticsService
 
-logger = logging.getLogger("truevoice.audio")
+logger = logging.getLogger("vitalvoice.audio")
 
 FRAME_BYTES = 1280  # 640 samples * 2 bytes PCM16 (40ms @ 16kHz)
 _VALID_ROLES = frozenset({"patient", "clinician"})

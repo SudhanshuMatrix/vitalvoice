@@ -27,7 +27,7 @@ export default function StandalonePatientLogin() {
           className="flex items-center gap-1.5 font-['Space_Grotesk'] text-[15px] sm:text-[17px] font-bold tracking-tight shrink-0"
         >
           <img
-            src="/icon.svg"
+            src="/images/logo/logo.jpeg"
             alt="VITALVOICE Logo"
             className="h-5 sm:h-6 w-5 sm:w-6 rounded object-cover shrink-0"
           />

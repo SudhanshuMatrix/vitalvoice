@@ -115,7 +115,7 @@ export default function InPersonConsultation() {
             />
           </svg>
           <img
-            src="/icon.svg"
+            src="/images/logo/logo.jpeg"
             alt="VITALVOICE Logo"
             className="h-5 w-5 rounded object-cover shrink-0"
           />

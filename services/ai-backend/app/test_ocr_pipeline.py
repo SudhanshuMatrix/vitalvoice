@@ -16,7 +16,7 @@ def test_pipeline():
     # 1. Create a digital text PDF
     doc = fitz.open()
     page = doc.new_page()
-    page.insert_text((50, 50), "TrueVoice Clinical Report\nPatient: John Doe\nDiagnosis: Mild Hypertension\nPrescription: Lisinopril 10mg once daily.", fontsize=12)
+    page.insert_text((50, 50), "VitalVoice Clinical Report\nPatient: John Doe\nDiagnosis: Mild Hypertension\nPrescription: Lisinopril 10mg once daily.", fontsize=12)
     pdf_bytes = doc.write()
     doc.close()
     

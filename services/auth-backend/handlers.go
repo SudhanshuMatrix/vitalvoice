@@ -385,7 +385,7 @@ func CreateHistory(w http.ResponseWriter, r *http.Request) {
 
 func hashAadhaar(aadhaar string) string {
 	// A standard representation of a mock hash function
-	return fmt.Sprintf("%x", sha256Hash(aadhaar+"truevoice-salt-key-991"))
+	return fmt.Sprintf("%x", sha256Hash(aadhaar+"vitalvoice-salt-key-991"))
 }
 
 func sha256Hash(input string) [32]byte {

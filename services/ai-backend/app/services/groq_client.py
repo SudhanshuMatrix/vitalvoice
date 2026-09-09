@@ -3,7 +3,7 @@ import logging
 from groq import Groq
 from app.config import settings
 
-logger = logging.getLogger("truevoice.groq")
+logger = logging.getLogger("vitalvoice.groq")
 
 _LANGUAGE_MAP = {
     "en": "English",

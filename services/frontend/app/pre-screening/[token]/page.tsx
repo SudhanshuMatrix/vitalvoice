@@ -1487,7 +1487,7 @@ export default function PatientPreScreening() {
 			<header className="relative z-40 border-b border-neutral-100 bg-white/90 backdrop-blur-sm px-3 py-2.5 sm:px-6 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-xs sm:text-sm font-bold tracking-tight shrink-0">
 					<img
-						src="/icon.svg"
+						src="/images/logo/logo.jpeg"
 						alt="VITALVOICE Logo"
 						className="h-5 w-5 sm:h-6 sm:w-6 rounded object-cover shrink-0"
 					/>

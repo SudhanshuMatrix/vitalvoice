@@ -47,8 +47,8 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
 
   // Check saved session on mount
   useEffect(() => {
-    const savedAadhaar = localStorage.getItem("vitalvoice_patient_aadhaar") || localStorage.getItem("truevoice_patient_aadhaar");
-    const savedHistories = localStorage.getItem("vitalvoice_patient_histories") || localStorage.getItem("truevoice_patient_histories");
+    const savedAadhaar = localStorage.getItem("vitalvoice_patient_aadhaar");
+    const savedHistories = localStorage.getItem("vitalvoice_patient_histories");
     if (savedAadhaar && savedHistories) {
       try {
         const parsed = JSON.parse(savedHistories);
@@ -62,8 +62,6 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
       } catch (e) {
         localStorage.removeItem("vitalvoice_patient_aadhaar");
         localStorage.removeItem("vitalvoice_patient_histories");
-        localStorage.removeItem("truevoice_patient_aadhaar");
-        localStorage.removeItem("truevoice_patient_histories");
       }
     }
   }, []);
@@ -153,8 +151,6 @@ export default function PatientPortal({ id = "patient-portal", standalone = fals
   const handleLogout = () => {
     localStorage.removeItem("vitalvoice_patient_aadhaar");
     localStorage.removeItem("vitalvoice_patient_histories");
-    localStorage.removeItem("truevoice_patient_aadhaar");
-    localStorage.removeItem("truevoice_patient_histories");
     setRawAadhaar("");
     setHistories([]);
     setStep("input");

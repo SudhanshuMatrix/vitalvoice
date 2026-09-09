@@ -1,4 +1,4 @@
-module truevoice-backend
+module vitalvoice-backend
 
 go 1.25.0
 

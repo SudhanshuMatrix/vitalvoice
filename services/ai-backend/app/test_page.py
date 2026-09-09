@@ -19,7 +19,7 @@ _PAGE = r"""<!doctype html>
 <html>
 <head>
 <meta charset="utf-8">
-<title>TrueVoice — backend test harness</title>
+<title>VitalVoice — backend test harness</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; background: #0b0f17; color: #e6edf3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
@@ -60,7 +60,7 @@ _PAGE = r"""<!doctype html>
 </head>
 <body>
 <header>
-  <h1>TrueVoice test harness</h1>
+  <h1>VitalVoice test harness</h1>
   <span class="pill" id="backend-pill">backend: checking…</span>
   <span class="pill" id="room-pill">no room</span>
   <span class="pill" id="audio-pill">audio: idle</span>

@@ -1,7 +1,7 @@
 [project]
-name = "truevoice-backend"
+name = "vitalvoice-backend"
 version = "0.1.0"
-description = "TrueVoice clinical voice-intelligence backend"
+description = "VitalVoice clinical voice-intelligence backend"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

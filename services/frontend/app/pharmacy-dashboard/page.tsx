@@ -250,10 +250,12 @@ export default function PharmacyDashboard() {
 			<header className="bg-white border-b border-neutral-200 sticky top-0 z-40 px-3 sm:px-8 py-3 sm:py-4 shadow-2xs">
 				<div className="flex items-center justify-between gap-2 max-w-6xl mx-auto">
 					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base sm:text-lg font-bold tracking-tight shrink-0">
-						<span className="relative inline-block h-2 w-2 sm:h-2.5 sm:w-2.5 rounded-full bg-emerald-500">
-							<span className="absolute inset-0 rounded-full bg-emerald-500 tv-pulse-dot" />
-						</span>
-						<span className="text-emerald-600">TRUE</span>
+						<img
+							src="/images/logo/logo.jpeg"
+							alt="VITALVOICE Logo"
+							className="h-5 w-5 rounded object-cover shrink-0"
+						/>
+						<span className="text-orange-500 ml-1">VITAL</span>
 						<span className="text-neutral-900 -ml-1">VOICE</span>
 					</Link>
 

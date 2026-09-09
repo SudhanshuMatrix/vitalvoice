@@ -10,7 +10,7 @@ import websockets
 from app.config import settings
 from app.rooms import rooms as rooms_mgr
 
-logger = logging.getLogger("truevoice.gemini_live")
+logger = logging.getLogger("vitalvoice.gemini_live")
 
 router = APIRouter()
 

@@ -4,11 +4,11 @@ services:
   # 1. PostgreSQL Database with pgvector pre-installed
   db:
     image: ankane/pgvector:v0.5.1
-    container_name: truevoice-db
+    container_name: vitalvoice-db
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: secure-db-password-123
-      POSTGRES_DB: truevoice
+      POSTGRES_DB: vitalvoice
     ports:
       - "5432:5432"
     volumes:
@@ -20,7 +20,7 @@ services:
     build:
       context: ./services/ai-backend
       dockerfile: ../docker/Dockerfile.ai
-    container_name: truevoice-ai
+    container_name: vitalvoice-ai
     environment:
       - GROQ_API_KEY=${GROQ_API_KEY}
       - HF_TOKEN=${HF_TOKEN}
@@ -36,9 +36,9 @@ services:
     build:
       context: ./services/auth-backend
       dockerfile: ../docker/Dockerfile.go
-    container_name: truevoice-backend
+    container_name: vitalvoice-backend
     environment:
-      - DATABASE_URL=postgres://postgres:secure-db-password-123@db:5432/truevoice?sslmode=disable
+      - DATABASE_URL=postgres://postgres:secure-db-password-123@db:5432/vitalvoice?sslmode=disable
       - JWT_SECRET=${JWT_SECRET}
       - AI_SERVICE_URL=http://ai-service:8000
       - PORT=5000
@@ -56,7 +56,7 @@ services:
     build:
       context: ./services/frontend
       dockerfile: ../docker/Dockerfile.frontend
-    container_name: truevoice-frontend
+    container_name: vitalvoice-frontend
     environment:
       - NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:5000
       - NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:5000

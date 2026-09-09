@@ -64,14 +64,14 @@ def test_go_backend_url_normalization(monkeypatch):
     from app.config import Settings
     
     # 1. Test host:port format without scheme
-    monkeypatch.setenv("GO_BACKEND_URL", "truevoice-backend:10000")
+    monkeypatch.setenv("GO_BACKEND_URL", "vitalvoice-backend:10000")
     s = Settings(_env_file=None)
-    assert s.go_backend_url == "http://truevoice-backend:10000"
+    assert s.go_backend_url == "http://vitalvoice-backend:10000"
 
     # 2. Test host:port format with http scheme
-    monkeypatch.setenv("GO_BACKEND_URL", "http://truevoice-backend:10000")
+    monkeypatch.setenv("GO_BACKEND_URL", "http://vitalvoice-backend:10000")
     s = Settings(_env_file=None)
-    assert s.go_backend_url == "http://truevoice-backend:10000"
+    assert s.go_backend_url == "http://vitalvoice-backend:10000"
 
     # 3. Test trailing slash removal
     monkeypatch.setenv("GO_BACKEND_URL", "https://api.example.com/")

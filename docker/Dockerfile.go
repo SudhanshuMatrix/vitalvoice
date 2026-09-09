@@ -10,15 +10,15 @@ RUN go mod download
 COPY . .
 
 # Build statically linked executable
-RUN CGO_ENABLED=0 GOOS=linux go build -o truevoice-backend .
+RUN CGO_ENABLED=0 GOOS=linux go build -o vitalvoice-backend .
 
 # Stage 2: Final runner image
 FROM alpine:latest
 RUN apk --no-cache add ca-certificates
 
 WORKDIR /root/
-COPY --from=builder /app/truevoice-backend .
+COPY --from=builder /app/vitalvoice-backend .
 
 EXPOSE 5000
 
-CMD ["./truevoice-backend"]
+CMD ["./vitalvoice-backend"]

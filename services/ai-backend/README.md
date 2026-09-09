@@ -1,6 +1,6 @@
-# TrueVoice Backend
+# VitalVoice Backend
 
-FastAPI backend for the TrueVoice clinical voice-intelligence platform.
+FastAPI backend for the VitalVoice clinical voice-intelligence platform.
 
 ## Setup
 

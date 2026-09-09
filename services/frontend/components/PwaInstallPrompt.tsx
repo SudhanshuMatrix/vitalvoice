@@ -72,7 +72,7 @@ export default function PwaInstallPrompt() {
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
-              src="/icon.svg"
+              src="/images/logo/logo.jpeg"
               alt="VITALVOICE Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
@@ -107,7 +107,7 @@ export default function PwaInstallPrompt() {
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
-              src="/icon.svg"
+              src="/images/logo/logo.jpeg"
               alt="VITALVOICE Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
@@ -154,7 +154,7 @@ export default function PwaInstallPrompt() {
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="/icon.svg"
+                  src="/images/logo/logo.jpeg"
                   alt="VITALVOICE Logo"
                   className="h-9 w-9 rounded-lg object-cover"
                 />

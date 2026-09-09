@@ -9,7 +9,7 @@ from nanoid import generate as nanoid_generate
 
 from app.services.claude import ClaudeService
 
-logger = logging.getLogger("truevoice.concordance")
+logger = logging.getLogger("vitalvoice.concordance")
 
 _ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 

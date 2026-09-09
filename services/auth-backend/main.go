@@ -35,7 +35,7 @@ func main() {
 		return
 	}
 
-	log.Println("Starting TrueVoice Go Backend...")
+	log.Println("Starting VitalVoice Go Backend...")
 
 	// Establish Database connection & run migrations
 	if err := InitDB(); err != nil {
@@ -248,8 +248,8 @@ func main() {
 // corsHandler sets CORS headers for preflight and standard requests
 func corsHandler(h http.Handler) http.Handler {
 	allowedOrigins := map[string]bool{
-		"https://truevoice-ai.onrender.com":   true,
-		"https://truevoice-utbp.onrender.com": true,
+		"https://vitalvoice-ai.onrender.com":   true,
+		"https://vitalvoice-utbp.onrender.com": true,
 		"http://localhost:3000":               true,
 		"http://127.0.0.1:3000":               true,
 		"http://localhost:8000":               true,

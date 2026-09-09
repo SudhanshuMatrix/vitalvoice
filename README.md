@@ -1,37 +1,38 @@
-# 🩺 VitalVoice - AI-Powered Medical Consultation & Clinical Intelligence Platform
+# VitalVoice - AI-Powered Medical Consultation & Clinical Intelligence Platform
 
-> **Smart India Hackathon (SIH 2025) Project**  
+> **Smart India Hackathon (SIH 2026) Project**  
 > An end-to-end, multi-service clinical intelligence platform bridging real-time voice/video telemedicine, AI pre-screening, live audio transcription, prescription OCR, drug concordance verification, and automated pharmacy fulfillment.
 
 ---
 
-![VitalVoice Banner](I will add it)
-> **[Image Placeholder: Project Header Banner]** — *I will add it*
+<p align="center">
+  <img src="docs/images/logo.jpeg" alt="TrueVoice Logo" width="160" />
+</p>
 
 ---
 
-## 📋 Table of Contents
+## Table of Contents
 
-- [Overview](#-overview)
-- [Key Features](#-key-features)
-- [Visual Showcase & Screenshots](#-visual-showcase--screenshots)
-- [System Architecture & Tech Stack](#-system-architecture--tech-stack)
-- [Repository Structure](#-repository-structure)
-- [Getting Started](#-getting-started)
+- [Overview](#overview)
+- [Key Features](#key-features)
+- [Visual Showcase & Screenshots](#visual-showcase--screenshots)
+- [System Architecture & Tech Stack](#system-architecture--tech-stack)
+- [Repository Structure](#repository-structure)
+- [Getting Started](#getting-started)
   - [Prerequisites](#prerequisites)
   - [Environment Configuration](#environment-configuration)
   - [Running with One-Command Runner](#1-one-command-runner-recommended)
   - [Running with Docker Compose](#2-docker-compose)
   - [Manual Local Development](#3-manual-local-development)
-- [Makefile Commands](#-makefile-commands)
-- [API & Real-Time WebSocket Specifications](#-api--real-time-websocket-specifications)
-- [Contributing & License](#-contributing--license)
+- [Makefile Commands](#makefile-commands)
+- [API & Real-Time WebSocket Specifications](#api--real-time-websocket-specifications)
+- [Contributing & License](#contributing--license)
 
 ---
 
-## 💡 Overview
+## Overview
 
-**VitalVoice** is an advanced healthcare solution created to modernize remote clinical consultations and streamline patient care workflows. By uniting multi-agent AI services, low-latency audio/video streaming, and a high-performance Go backend with PostgreSQL vector search (`pgvector`), VitalVoice empowers medical professionals and patients with:
+**TrueVoice** is an advanced healthcare solution created to modernize remote clinical consultations and streamline patient care workflows. By uniting multi-agent AI services, low-latency audio/video streaming, and a high-performance Go backend with PostgreSQL vector search (`pgvector`), TrueVoice empowers medical professionals and patients with:
 
 1. **Intelligent Patient Intake**: Secure pre-screening links that collect symptoms and medical history prior to consultations.
 2. **AI Telemedicine Copilot**: Real-time voice transcription, live clinical decision support, differential diagnosis suggestions, and emergency triage alerts.
@@ -40,72 +41,67 @@
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 🤖 1. AI-Powered Patient Pre-Screening
+### 1. AI-Powered Patient Pre-Screening
 - Generate tokenized screening links for instant patient onboarding.
 - Automated collection of chief complaints, medical background, and vitals.
 - AI pre-analysis providing doctors with structured clinical summaries before the session begins.
 
-### 🎙️ 2. Real-Time Consultation & Voice AI Copilot
+### 2. Real-Time Consultation & Voice AI Copilot
 - High-concurrency WebSockets for live audio and video streaming.
 - Sub-second speech-to-text (STT) transcription.
 - Real-time AI consultation assistant analyzing conversation transcripts to flag symptoms, recommend tests, and summarize doctor-patient dialogue.
 
-### 📄 3. Prescription OCR & Medical Document Intelligence
+### 3. Prescription OCR & Medical Document Intelligence
 - Optical Character Recognition (OCR) for uploaded handwritten/printed prescriptions and lab diagnostic reports.
 - Automatic extraction of medicine names, dosages, frequency, and duration.
 
-### ⚠️ 4. Drug Concordance & Interaction Verification
+### 4. Drug Concordance & Interaction Verification
 - Vector embeddings (`pgvector`) for fast medical database lookup.
 - AI safety engine evaluating drug-drug interactions, contraindications, and potential dosage errors before prescription issuance.
 
-### 🚨 5. Emergency SOS & Dispatch Alert System
+### 5. Emergency SOS & Dispatch Alert System
 - Automated sentiment and severity scoring during consultations.
 - One-click emergency ambulance triggering with real-time alert notifications broadcast to doctors and dispatchers.
 
-### 🏬 6. Integrated Pharmacy Portal
+### 6. Integrated Pharmacy Portal
 - Dedicated pharmacy management interface for managing drug stocks and processing prescriptions.
 - Automated validation of incoming prescriptions against inventory.
 
-### 🔐 7. Multi-Role Authentication & Security
+### 7. Multi-Role Authentication & Security
 - Role-based security for Doctors, Patients, and Pharmacists.
 - Support for traditional JWT login and Aadhaar-based identity verification.
 
 ---
 
-## 📸 Visual Showcase & Screenshots
+## Visual Showcase & Screenshots
 
-### 📱 Patient Pre-Screening Interface
-![Pre-Screening Interface](I will add it)
-> **[Image Placeholder: Patient Pre-Screening Mobile & Desktop UI]** — *I will add it*
-
----
-
-### 🎙️ Doctor Consultation Room & Live AI Copilot
-![Doctor Consultation Screen](I will add it)
-> **[Image Placeholder: Live Video/Voice Call Interface with AI Copilot & Transcription]** — *I will add it*
+### Patient Pre-Screening Interface
+![Pre-Screening Interface](docs/images/pre_screening.png)
 
 ---
 
-### 📄 Clinical Report & Summary Generation
-![Clinical Report](I will add it)
-> **[Image Placeholder: Automated Clinical Report & Diagnosis Summary]** — *I will add it*
+### Doctor Consultation Room & Live AI Copilot
+![Doctor Consultation Screen](docs/images/telehealth.png)
 
 ---
 
-### 💊 Pharmacy Management Dashboard
-![Pharmacy Portal](I will add it)
-> **[Image Placeholder: Pharmacy Inventory & Prescription Verification Screen]** — *I will add it*
+### Clinical Report & Summary Generation
+![Clinical Report](docs/images/report.png)
 
 ---
 
-## 🏗️ System Architecture & Tech Stack
+### Pharmacy Management Dashboard
+![Pharmacy Portal](docs/images/pharmacy.png)
 
-![System Architecture Diagram](I will add it)
-> **[Image Placeholder: Architecture & Data Flow Diagram]** — *I will add it*
+---
 
-### 🛠️ Technology Stack
+## System Architecture & Tech Stack
+
+![System Architecture Diagram](docs/images/pipeline.png)
+
+### Technology Stack
 
 | Layer | Technology / Tools |
 | :--- | :--- |
@@ -118,15 +114,16 @@
 
 ---
 
-## 📁 Repository Structure
+## Repository Structure
 
 ```text
-VitalVoice/
+truevoice/
 ├── docker/                     # Dockerfiles for individual services
 │   ├── Dockerfile.ai
 │   ├── Dockerfile.frontend
 │   └── Dockerfile.go
 ├── docs/                       # Project documentation & reference material
+│   └── images/                 # Screenshots, diagrams, and project logo
 ├── services/
 │   ├── ai-backend/             # Python FastAPI Service (Voice AI, OCR, Concordance, STT)
 │   │   ├── app/
@@ -153,7 +150,7 @@ VitalVoice/
 
 ---
 
-## 🚀 Getting Started
+## Getting Started
 
 ### Prerequisites
 
@@ -172,7 +169,7 @@ Create a `.env` file in the root directory (or copy from existing environment te
 
 ```env
 # Database Configuration
-DATABASE_URL=postgres://postgres:secure-db-password-123@localhost:5432/VitalVoice?sslmode=disable
+DATABASE_URL=postgres://postgres:secure-db-password-123@localhost:5432/truevoice?sslmode=disable
 
 # Authentication Secrets
 JWT_SECRET=your-super-secret-jwt-key
@@ -188,7 +185,7 @@ GO_BACKEND_URL=http://localhost:5000
 # Frontend Configuration
 NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:5000
 NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:5000
-NEXT_PUBLIC_AI_ASSISTANT_NAME=VitalVoice Copilot
+NEXT_PUBLIC_AI_ASSISTANT_NAME=TrueVoice Copilot
 ```
 
 ---
@@ -258,7 +255,7 @@ npm run dev
 
 ---
 
-## 🛠️ Makefile Commands
+## Makefile Commands
 
 The root `Makefile` provides convenient target shortcuts for development:
 
@@ -275,7 +272,7 @@ The root `Makefile` provides convenient target shortcuts for development:
 
 ---
 
-## 🌐 API & Real-Time WebSocket Specifications
+## API & Real-Time WebSocket Specifications
 
 ### Core HTTP Endpoints
 
@@ -298,7 +295,7 @@ The root `Makefile` provides convenient target shortcuts for development:
 
 ---
 
-## 📜 Contributing & License
+## Contributing & License
 
-Developed for **Smart India Hackathon (SIH) 2025**.  
+Developed for **Smart India Hackathon (SIH) 2026**.  
 All rights reserved. Designed and developed with ❤️ to revolutionize remote healthcare accessibility.
