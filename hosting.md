@@ -1,6 +1,6 @@
-# TrueVoice Deployment & Free Hosting Guide (Without Vercel/Netlify)
+# VitalVoice Deployment & Free Hosting Guide (Without Vercel/Netlify)
 
-This guide provides step-by-step instructions to deploy all components of the TrueVoice platform entirely on free-tier cloud services without utilizing Vercel or Netlify. 
+This guide provides step-by-step instructions to deploy all components of the VitalVoice platform entirely on free-tier cloud services without utilizing Vercel or Netlify. 
 
 Under this setup, all three application services are hosted on **Render**, with the database hosted on **Neon** or **Supabase**.
 
@@ -8,7 +8,7 @@ Under this setup, all three application services are hosted on **Render**, with 
 
 ## Project Structure & Architecture
 
-TrueVoice is composed of multiple microservices. When hosting, ensure you use the correct subdirectory context:
+VitalVoice is composed of multiple microservices. When hosting, ensure you use the correct subdirectory context:
 1. **Database**: PostgreSQL with `pgvector` extension support.
 2. **Go Backend Service**: Found in [`services/auth-backend`](file:///d:/Hackathons/SIH2025/truevoice/services/auth-backend).
 3. **Python FastAPI AI Service**: Found in [`services/ai-backend`](file:///d:/Hackathons/SIH2025/truevoice/services/ai-backend).
@@ -22,7 +22,7 @@ This path utilizes free tiers of **Neon/Supabase** for the database, and **Rende
 
 ### Recommended: One-Click Blueprint Deployment (render.yaml)
 
-Render supports **Blueprints** (Infrastructure as Code) which allows you to spin up the entire TrueVoice stack (frontend, Go backend, and Python backend) in a single action, automatically routing services together.
+Render supports **Blueprints** (Infrastructure as Code) which allows you to spin up the entire VitalVoice stack (frontend, Go backend, and Python backend) in a single action, automatically routing services together.
 
 1. Commit and push the [`render.yaml`](file:///d:/Hackathons/SIH2025/truevoice/render.yaml) file to your repository.
 2. In your Render Dashboard, click **New** -> **Blueprint**.
@@ -30,7 +30,7 @@ Render supports **Blueprints** (Infrastructure as Code) which allows you to spin
 4. Render will automatically parse the blueprint configuration and display a form asking you for the required API credentials:
    - `DATABASE_URL` (from Neon/Supabase)
    - `GROQ_API_KEY`, `HF_TOKEN`, `GEMINI_API_KEY`, `NVIDIA_API_KEY`
-   - `NEXT_PUBLIC_BACKEND_WS_URL` (Enter your Go backend URL using `wss://`, e.g., `wss://truevoice-backend.onrender.com`)
+   - `NEXT_PUBLIC_BACKEND_WS_URL` (Enter your Go backend URL using `wss://`, e.g., `wss://vitalvoice-backend.onrender.com`)
    - `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (Optional, to enable persistent cloud attachments)
 5. Click **Apply**. Render will automatically build, deploy, and link the three services together!
 
@@ -57,7 +57,7 @@ Render supports **Blueprints** (Infrastructure as Code) which allows you to spin
 1. Sign up on [Render.com](https://render.com).
 2. Click **New** -> **Web Service** and connect it to your GitHub repository.
 3. Configure the following service settings:
-   - **Name**: `truevoice-ai`
+   - **Name**: `vitalvoice-ai`
    - **Root Directory**: `services/ai-backend`
    - **Runtime**: `Python`
    - **Build Command**: `pip install -r requirements.txt`
@@ -69,7 +69,7 @@ Render supports **Blueprints** (Infrastructure as Code) which allows you to spin
    - `NVIDIA_API_KEY`: *(Your NVIDIA NIM API key)*
    - `ENV`: `production`
    - `DISABLE_LOCAL_EMBEDDINGS`: `true` *(Crucial for Render Free Tier: disables local PyTorch model loading to prevent 512 MB Out-Of-Memory crashes and loops)*
-5. Deploy and copy the service's Live URL (e.g., `https://truevoice-ai.onrender.com`).
+5. Deploy and copy the service's Live URL (e.g., `https://vitalvoice-ai.onrender.com`).
 
 > [!IMPORTANT]
 > **Render Free Tier Limits (Python AI Service):**
@@ -82,21 +82,21 @@ Render supports **Blueprints** (Infrastructure as Code) which allows you to spin
 
 1. Click **New** -> **Web Service** on Render and connect your repository.
 2. Configure the following service settings:
-   - **Name**: `truevoice-backend`
+   - **Name**: `vitalvoice-backend`
    - **Root Directory**: `services/auth-backend`
    - **Runtime**: `Go`
-   - **Build Command**: `go build -o truevoice-backend`
-   - **Start Command**: `./truevoice-backend`
+   - **Build Command**: `go build -o vitalvoice-backend`
+   - **Start Command**: `./vitalvoice-backend`
 3. Add the following **Environment Variables**:
    - `DATABASE_URL`: *(Your Neon/Supabase connection string from Step 1)*
    - `JWT_SECRET`: *(A secure string for token signing, e.g. generated via `openssl rand -hex 32`)*
-   - `AI_SERVICE_URL`: `https://truevoice-ai.onrender.com` *(Your FastAPI Live URL from Step 2)*
+   - `AI_SERVICE_URL`: `https://vitalvoice-ai.onrender.com` *(Your FastAPI Live URL from Step 2)*
    - `PORT`: `10000` *(Render binds Web Services to port 10000 by default)*
    - `ENV`: `production`
    - `SUPABASE_URL`: *(Optional - Your Supabase project URL, e.g., `https://xyz.supabase.co`, to enable persistent cloud uploads)*
    - `SUPABASE_SERVICE_ROLE_KEY`: *(Optional - Your Supabase service_role API key to authenticate uploads)*
    - `SUPABASE_STORAGE_BUCKET`: *(Optional - Supabase Storage bucket name, e.g., `attachments`. Defaults to `attachments` if left empty)*
-4. Deploy and copy the Live URL (e.g., `https://truevoice-backend.onrender.com`).
+4. Deploy and copy the Live URL (e.g., `https://vitalvoice-backend.onrender.com`).
 
 ---
 
@@ -106,15 +106,15 @@ Since the frontend utilizes Next.js [`rewrites()`](file:///d:/Hackathons/SIH2025
 
 1. Click **New** -> **Web Service** on Render and connect your repository.
 2. Configure the following service settings:
-   - **Name**: `truevoice-frontend`
+   - **Name**: `vitalvoice-frontend`
    - **Root Directory**: `services/frontend`
    - **Runtime**: `Node`
    - **Build Command**: `npm install && npm run build`
    - **Start Command**: `npm run start`
 3. Configure the **Environment Variables**:
-   - `NEXT_PUBLIC_BACKEND_HTTP_URL`: `https://truevoice-backend.onrender.com` *(Your Go Backend URL from Step 3)*
-   - `NEXT_PUBLIC_BACKEND_WS_URL`: `wss://truevoice-backend.onrender.com` *(Make sure to use `wss://` for secure WebSockets over HTTPS)*
-   - `NEXT_PUBLIC_AI_ASSISTANT_NAME`: `"TrueVoice AI Assistant"`
+   - `NEXT_PUBLIC_BACKEND_HTTP_URL`: `https://vitalvoice-backend.onrender.com` *(Your Go Backend URL from Step 3)*
+   - `NEXT_PUBLIC_BACKEND_WS_URL`: `wss://vitalvoice-backend.onrender.com` *(Make sure to use `wss://` for secure WebSockets over HTTPS)*
+   - `NEXT_PUBLIC_AI_ASSISTANT_NAME`: `"VitalVoice AI Assistant"`
 4. Click **Deploy Web Service**.
 
 > [!WARNING]
@@ -126,7 +126,7 @@ Since the frontend utilizes Next.js [`rewrites()`](file:///d:/Hackathons/SIH2025
 
 ## Option B: The Ultimate 100% Free Option (Docker Compose on Oracle Cloud Always Free VM)
 
-If you wish to bypass all cold starts, sleep timers, and the 750-hour Render quota limit, you can host the **entire TrueVoice stack** (PostgreSQL database, Next.js, Go backend, and Python FastAPI) for free, forever, with **zero spin-downs or cold starts** on the **Oracle Cloud (OCI) Always Free Tier**.
+If you wish to bypass all cold starts, sleep timers, and the 750-hour Render quota limit, you can host the **entire VitalVoice stack** (PostgreSQL database, Next.js, Go backend, and Python FastAPI) for free, forever, with **zero spin-downs or cold starts** on the **Oracle Cloud (OCI) Always Free Tier**.
 
 ### OCI Free Tier Specifications:
 - **Shape**: `VM.Standard.A1.Flex` (ARM Ampere Processor)
@@ -147,7 +147,7 @@ By default, Oracle Cloud blocks external traffic. Open the required ports in you
    - **Source CIDR**: `0.0.0.0/0`
    - **IP Protocol**: `TCP`
    - **Destination Port Range**: `80, 443, 3000, 5000` *(80/443 for web/SSL, 3000 for frontend, 5000 for Go backend)*
-   - **Description**: TrueVoice traffic ports
+   - **Description**: VitalVoice traffic ports
 
 ### Step 3: Install Docker and Docker Compose
 SSH into your instance (`ssh -i private_key.key ubuntu@your-vps-ip`) and run:
@@ -171,7 +171,7 @@ newgrp docker
 ### Step 4: Clone and Configure the Application
 1. Clone the project:
    ```bash
-   git clone <your-repo-url> truevoice && cd truevoice
+   git clone <your-repo-url> vitalvoice && cd vitalvoice
    ```
 2. Copy the environment template:
    ```bash
@@ -210,7 +210,7 @@ Modern browsers block microphone and audio capture APIs unless the website is lo
    ```
 3. Create an Nginx site configuration file:
    ```bash
-   sudo nano /etc/nginx/sites-available/truevoice
+   sudo nano /etc/nginx/sites-available/vitalvoice
    ```
 4. Paste the following configuration, replacing `yourdomain.com` with your actual domain:
    ```nginx
@@ -270,7 +270,7 @@ Modern browsers block microphone and audio capture APIs unless the website is lo
    ```
 5. Enable the site and restart Nginx:
    ```bash
-   sudo ln -s /etc/nginx/sites-available/truevoice /etc/nginx/sites-enabled/
+   sudo ln -s /etc/nginx/sites-available/vitalvoice /etc/nginx/sites-enabled/
    sudo rm -f /etc/nginx/sites-enabled/default
    sudo nginx -t
    sudo systemctl restart nginx

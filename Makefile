@@ -1,5 +1,5 @@
 # ==============================================================================
-# TRUEVOICE SYSTEM DEVELOPMENT MAKEFILE
+# VITALVOICE SYSTEM DEVELOPMENT MAKEFILE
 # ==============================================================================
 # Cross-platform commands for managing Go backend, Python AI service, and Next.js.
 # Automatically loads variables from the master .env file at the root.
@@ -14,7 +14,7 @@ endif
 
 # Default help description
 help:
-	@echo "TrueVoice Developer Makefile"
+	@echo "VitalVoice Developer Makefile"
 	@echo "============================="
 	@echo "Usage:"
 	@echo "  make install       Install dependencies for Go, Python, and Next.js"
@@ -59,14 +59,14 @@ run: dev
 # Build compilation artifacts
 build:
 	@echo "==> Compiling Go binary..."
-	cd services/auth-backend && go build -o truevoice-backend.exe
+	cd services/auth-backend && go build -o vitalvoice-backend.exe
 	@echo "==> Compiling Next.js production shell..."
 	cd services/frontend && npm.cmd run build
 
 # Clean temporary folders and cache files
 clean:
 	@echo "==> Cleaning cache and local builds..."
-	if exist services\auth-backend\truevoice-backend.exe del /f /q services\auth-backend\truevoice-backend.exe
+	if exist services\auth-backend\vitalvoice-backend.exe del /f /q services\auth-backend\vitalvoice-backend.exe
 	if exist services\frontend\.next rmdir /s /q services\frontend\.next
 	if exist services\frontend\node_modules rmdir /s /q services\frontend\node_modules
 

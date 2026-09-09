@@ -50,7 +50,7 @@ pnpm-debug.log*
 *.so
 *.dylib
 services/auth-backend/go_build_test.exe
-services/auth-backend/truevoice-backend.exe
+services/auth-backend/vitalvoice-backend.exe
 
 # Secrets & Local Configurations
 .env

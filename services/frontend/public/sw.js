@@ -1,4 +1,4 @@
-const CACHE_NAME = "truevoice-cache-v1";
+const CACHE_NAME = "vitalvoice-cache-v1";
 const ASSETS_TO_CACHE = [
 	"/",
 	"/manifest.json",

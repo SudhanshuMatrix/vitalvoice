@@ -1,4 +1,4 @@
-# TrueVoice — Backend Execution Design
+# VitalVoice — Backend Execution Design
 
 **Date**: 2026-04-18
 **Scope**: Backend only. Frontend is handed off to a teammate working in parallel.

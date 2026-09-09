@@ -1,4 +1,4 @@
-# TrueVoice Backend — Phase 2: Audio Ingress
+# VitalVoice Backend — Phase 2: Audio Ingress
 
 > **For agentic workers:** Use superpowers:subagent-driven-development to implement task-by-task.
 
@@ -269,7 +269,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from app.rooms import rooms as rooms_mgr
 from app.services.distributor import AudioDistributor
 
-logger = logging.getLogger("truevoice.audio")
+logger = logging.getLogger("vitalvoice.audio")
 
 FRAME_BYTES = 1280  # 640 samples * 2 bytes PCM16 (40ms @ 16kHz)
 _VALID_ROLES = frozenset({"patient", "clinician"})

@@ -1,4 +1,4 @@
-# TrueVoice Backend — Phase 1: Scaffold, Shared Schema, Rooms, EventBus
+# VitalVoice Backend — Phase 1: Scaffold, Shared Schema, Rooms, EventBus
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -73,9 +73,9 @@
 
 ```toml
 [project]
-name = "truevoice-backend"
+name = "vitalvoice-backend"
 version = "0.1.0"
-description = "TrueVoice clinical voice-intelligence backend"
+description = "VitalVoice clinical voice-intelligence backend"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
@@ -157,9 +157,9 @@ Also append the same secret-file patterns to the repo-root `.gitignore` (create 
 - [ ] **Step 4: Write `backend/README.md`**
 
 ```markdown
-# TrueVoice Backend
+# VitalVoice Backend
 
-FastAPI backend for the TrueVoice clinical voice-intelligence platform.
+FastAPI backend for the VitalVoice clinical voice-intelligence platform.
 
 ## Setup
 
@@ -1045,10 +1045,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.rooms import router as rooms_router
 from app.config import log_key_presence, settings
 
-logger = logging.getLogger("truevoice")
+logger = logging.getLogger("vitalvoice")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-app = FastAPI(title="TrueVoice backend")
+app = FastAPI(title="VitalVoice backend")
 
 app.add_middleware(
     CORSMiddleware,
@@ -1063,7 +1063,7 @@ app.include_router(rooms_router)
 
 @app.on_event("startup")
 def _log_startup() -> None:
-    logger.info("TrueVoice backend starting")
+    logger.info("VitalVoice backend starting")
     logger.info("Allowed origins: %s", settings.allowed_origins)
     for name, masked in log_key_presence(settings).items():
         logger.info("%s loaded: %s", name, masked)

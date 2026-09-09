@@ -1,4 +1,4 @@
-# TrueVoice Backend — Phase 3: Speechmatics RT + Dashboard WS
+# VitalVoice Backend — Phase 3: Speechmatics RT + Dashboard WS
 
 > Uses superpowers:subagent-driven-development.
 
@@ -14,7 +14,7 @@
 **Testing strategy:**
 - Unit: `SpeechmaticsService` with a fake `AsyncClient` that simulates partial/final server messages.
 - Unit: `/ws/dashboard` endpoint via `TestClient` — inject events directly into `room.eventbus` (same process, shared state) and assert the dashboard receives them.
-- Live-server: dashboard connects to an empty room, confirms handshake + empty replay, then the test publishes via a tiny debug injector endpoint that's **only registered when `TRUEVOICE_TEST_MODE=1`** (production never exposes it).
+- Live-server: dashboard connects to an empty room, confirms handshake + empty replay, then the test publishes via a tiny debug injector endpoint that's **only registered when `VITALVOICE_TEST_MODE=1`** (production never exposes it).
 - **Manual acceptance:** documented step-by-step — real Speechmatics, real mic, watch transcripts land on the dashboard. This is where you catch real-world integration issues unit tests hide.
 
 **Secret handling:** unchanged. `SPEECHMATICS_API_KEY` is already loaded via `Settings`.
@@ -39,7 +39,7 @@
 **Responsibility boundaries:**
 - `services/speechmatics.py` — owns the SM client lifecycle + mapping server messages to events. No FastAPI knowledge.
 - `ws/dashboard.py` — pure pub/sub bridge: subscribe to EventBus, forward to WS client. No SM knowledge.
-- `api/debug.py` — exists only so integration tests can inject events. Import gated behind `TRUEVOICE_TEST_MODE=1`.
+- `api/debug.py` — exists only so integration tests can inject events. Import gated behind `VITALVOICE_TEST_MODE=1`.
 
 ---
 
@@ -152,7 +152,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.rooms import rooms as rooms_mgr
 
-logger = logging.getLogger("truevoice.dashboard")
+logger = logging.getLogger("vitalvoice.dashboard")
 
 REPLAY_LIMIT = 100
 
@@ -421,7 +421,7 @@ from typing import Any, Callable
 
 from nanoid import generate as nanoid_generate
 
-logger = logging.getLogger("truevoice.speechmatics")
+logger = logging.getLogger("vitalvoice.speechmatics")
 
 
 _ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
@@ -636,7 +636,7 @@ from app.rooms import rooms as rooms_mgr
 from app.services.distributor import AudioDistributor
 from app.services.speechmatics import SpeechmaticsService
 
-logger = logging.getLogger("truevoice.audio")
+logger = logging.getLogger("vitalvoice.audio")
 
 FRAME_BYTES = 1280
 _VALID_ROLES = frozenset({"patient", "clinician"})
@@ -754,13 +754,13 @@ Expected: all prior passes + 4 dashboard + 3 speechmatics = 44 + 4 + 3 = 51 unit
 
 **Files:**
 - Create: `backend/app/api/debug.py` — test-only route
-- Modify: `backend/app/main.py` — include debug router only if `TRUEVOICE_TEST_MODE=1`
+- Modify: `backend/app/main.py` — include debug router only if `VITALVOICE_TEST_MODE=1`
 - Create: `backend/tests/integration/test_live_dashboard.py`
 
 - [ ] **Step 1: Write `backend/app/api/debug.py`**
 
 ```python
-"""Test-only debug endpoints. Only mounted when TRUEVOICE_TEST_MODE=1.
+"""Test-only debug endpoints. Only mounted when VITALVOICE_TEST_MODE=1.
 
 These are NOT safe for production — they allow anyone to inject arbitrary
 events into any room. The env-flag gate prevents them from being mounted
@@ -785,7 +785,7 @@ def emit_event(room_id: str, event: dict) -> dict:
 
 
 def is_enabled() -> bool:
-    return os.environ.get("TRUEVOICE_TEST_MODE") == "1"
+    return os.environ.get("VITALVOICE_TEST_MODE") == "1"
 ```
 
 - [ ] **Step 2: Modify `backend/app/main.py` to conditionally include debug router**
@@ -801,7 +801,7 @@ if debug_api.is_enabled():
 
 - [ ] **Step 3: Update `backend/tests/integration/conftest.py` to set the env flag**
 
-Add `env.setdefault("TRUEVOICE_TEST_MODE", "1")` to the `live_server` fixture alongside the existing key setdefaults.
+Add `env.setdefault("VITALVOICE_TEST_MODE", "1")` to the `live_server` fixture alongside the existing key setdefaults.
 
 - [ ] **Step 4: Write `backend/tests/integration/test_live_dashboard.py`**
 
@@ -986,7 +986,7 @@ Expected: 63 passed + the usual 2 `on_event` deprecation warnings.
 2. `uv run ruff check .` → clean.
 3. `/ws/dashboard/{room}` streams `transcript_partial` and `transcript_final` JSON events.
 4. Speechmatics task lifecycle is automatic: spawned on first audio connect, cancelled on disconnect, stored in `room.speechmatics_tasks[role]`.
-5. Debug injector is gated behind `TRUEVOICE_TEST_MODE=1` and NEVER mounted in production startup logs.
+5. Debug injector is gated behind `VITALVOICE_TEST_MODE=1` and NEVER mounted in production startup logs.
 6. Manual acceptance doc exists and was run at least once with real audio → real transcripts.
 
 ## Hand-off to frontend teammate

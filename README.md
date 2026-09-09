@@ -6,7 +6,7 @@
 ---
 
 <p align="center">
-  <img src="docs/images/logo.jpeg" alt="TrueVoice Logo" width="160" />
+  <img src="docs/images/logo.jpeg" alt="VitalVoice Logo" width="160" />
 </p>
 
 ---
@@ -32,7 +32,7 @@
 
 ## Overview
 
-**TrueVoice** is an advanced healthcare solution created to modernize remote clinical consultations and streamline patient care workflows. By uniting multi-agent AI services, low-latency audio/video streaming, and a high-performance Go backend with PostgreSQL vector search (`pgvector`), TrueVoice empowers medical professionals and patients with:
+**VitalVoice** is an advanced healthcare solution created to modernize remote clinical consultations and streamline patient care workflows. By uniting multi-agent AI services, low-latency audio/video streaming, and a high-performance Go backend with PostgreSQL vector search (`pgvector`), VitalVoice empowers medical professionals and patients with:
 
 1. **Intelligent Patient Intake**: Secure pre-screening links that collect symptoms and medical history prior to consultations.
 2. **AI Telemedicine Copilot**: Real-time voice transcription, live clinical decision support, differential diagnosis suggestions, and emergency triage alerts.
@@ -117,7 +117,7 @@
 ## Repository Structure
 
 ```text
-truevoice/
+vitalvoice/
 ├── docker/                     # Dockerfiles for individual services
 │   ├── Dockerfile.ai
 │   ├── Dockerfile.frontend
@@ -169,7 +169,7 @@ Create a `.env` file in the root directory (or copy from existing environment te
 
 ```env
 # Database Configuration
-DATABASE_URL=postgres://postgres:secure-db-password-123@localhost:5432/truevoice?sslmode=disable
+DATABASE_URL=postgres://postgres:secure-db-password-123@localhost:5432/vitalvoice?sslmode=disable
 
 # Authentication Secrets
 JWT_SECRET=your-super-secret-jwt-key
@@ -185,7 +185,7 @@ GO_BACKEND_URL=http://localhost:5000
 # Frontend Configuration
 NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:5000
 NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:5000
-NEXT_PUBLIC_AI_ASSISTANT_NAME=TrueVoice Copilot
+NEXT_PUBLIC_AI_ASSISTANT_NAME=VitalVoice Copilot
 ```
 
 ---
