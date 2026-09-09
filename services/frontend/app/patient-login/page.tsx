@@ -27,11 +27,11 @@ export default function StandalonePatientLogin() {
           className="flex items-center gap-1.5 font-['Space_Grotesk'] text-[15px] sm:text-[17px] font-bold tracking-tight shrink-0"
         >
           <img
-            src="/images/logo/logo.jpeg"
-            alt="TrueVoice Logo"
+            src="/icon.svg"
+            alt="VITALVOICE Logo"
             className="h-5 sm:h-6 w-5 sm:w-6 rounded object-cover shrink-0"
           />
-          <span className="text-orange-500 ml-0.5">TRUE</span>
+          <span className="text-orange-500 ml-0.5">VITAL</span>
           <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
         <div className="flex items-center gap-2 sm:gap-4 text-[10px] sm:text-xs font-bold uppercase tracking-wider whitespace-nowrap">
@@ -55,7 +55,7 @@ export default function StandalonePatientLogin() {
       {/* Footer */}
       <footer className="border-t border-neutral-100 px-4 py-3 relative z-10 bg-white/80 backdrop-blur-xs text-center shrink-0">
         <p className="text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400">
-          TrueVoice Patient Portal · Powered by ABHA / UIDAI Simulation
+          VITALVOICE Patient Portal · Powered by ABHA / UIDAI Simulation
         </p>
       </footer>
     </div>

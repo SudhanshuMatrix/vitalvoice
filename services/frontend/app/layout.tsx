@@ -16,19 +16,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "TrueVoice — Clinical Voice & Multi-Modal Pre-screening",
+  title: "VITALVOICE AI — Clinical Voice & Multi-Modal Pre-screening",
   description:
-    "An AI-driven pre-screening and diagnostic surface for patients and doctors, powered by Gemini Live and NVIDIA NIM.",
+    "An AI-driven pre-screening and health timeline system for patients and doctors, powered by VITALVOICE AI.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/images/favicon/favicon.ico",
-    shortcut: "/images/favicon/favicon.ico",
-    apple: "/images/favicon/favicon-96x96.png",
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+    apple: "/apple-icon.png",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "TrueVoice",
+    title: "VITALVOICE AI",
   },
 };
 

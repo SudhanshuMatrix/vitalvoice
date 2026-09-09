@@ -13,6 +13,8 @@ import ParticipantGrid from "@/components/ParticipantGrid";
 import InviteModal from "@/components/InviteModal";
 import { useDashboardEvents } from "@/lib/dashboardSocket";
 
+import ConsultationAnalysisModal from "@/components/ConsultationAnalysisModal";
+
 type Status = "idle" | "starting" | "live" | "full" | "ended";
 
 export default function DirectCallJoinPage() {
@@ -21,6 +23,7 @@ export default function DirectCallJoinPage() {
   const roomId = normalizeRoomId(params.room);
 
   const [status, setStatus] = useState<Status>("idle");
+  const [showAnalysis, setShowAnalysis] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -74,7 +77,6 @@ export default function DirectCallJoinPage() {
     setError(null);
     setStatus("starting");
     try {
-      // 1. Check room exists & capacity server-side
       const check = await fetch(`/api/rooms/${encodeURIComponent(roomId)}`);
       if (!check.ok) {
         throw new Error(
@@ -94,7 +96,6 @@ export default function DirectCallJoinPage() {
         return;
       }
 
-      // 2. Request media permissions
       const media = await requestCallMedia({ video: !lowInternet });
       streamRef.current = media.stream;
       setStream(media.stream);
@@ -102,7 +103,6 @@ export default function DirectCallJoinPage() {
       setCamOn(media.hasVideo && !lowInternet);
       setMicOn(true);
 
-      // 3. Start audio capture stream
       captureRef.current = await startAudioCapture({
         stream: media.stream,
         role: "patient",
@@ -120,6 +120,7 @@ export default function DirectCallJoinPage() {
   const leave = () => {
     stopEverything();
     setStatus("ended");
+    setShowAnalysis(true);
   };
 
   const toggleMic = () => {
@@ -202,14 +203,23 @@ export default function DirectCallJoinPage() {
 
   if (status === "ended") {
     return (
-      <ErrorShell title="Call Left" body="You have left the video consultation.">
-        <Link
-          href="/"
-          className="mt-6 inline-flex items-center rounded-[10px] bg-orange-500 px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-black hover:bg-orange-400"
-        >
-          Return Home
-        </Link>
-      </ErrorShell>
+      <>
+        <ConsultationAnalysisModal
+          isOpen={showAnalysis}
+          roomId={roomId}
+          onClose={() => router.push("/")}
+        />
+        {!showAnalysis && (
+          <ErrorShell title="Call Left" body="You have left the video consultation.">
+            <Link
+              href="/"
+              className="mt-6 inline-flex items-center rounded-[10px] bg-orange-500 px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-black hover:bg-orange-400"
+            >
+              Return Home
+            </Link>
+          </ErrorShell>
+        )}
+      </>
     );
   }
 
@@ -236,7 +246,7 @@ export default function DirectCallJoinPage() {
           <span className="relative inline-block h-2 w-2 rounded-full bg-orange-500">
             <span className="absolute inset-0 rounded-full bg-orange-500 tv-pulse-dot" />
           </span>
-          <span className="text-orange-500">TRUE</span>
+          <span className="text-orange-500">VITAL</span>
           <span className="text-white -ml-2">VOICE</span>
         </Link>
 
@@ -335,7 +345,7 @@ function PreJoinScreen({
         <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3.5 py-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-orange-500 tv-pulse-dot" />
           <span className="text-[10px] font-bold tracking-[0.25em] uppercase text-neutral-300">
-            TrueVoice Video Consultation
+            VITALVOICE Video Consultation
           </span>
         </div>
 

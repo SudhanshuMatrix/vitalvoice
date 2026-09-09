@@ -115,11 +115,11 @@ export default function InPersonConsultation() {
             />
           </svg>
           <img
-            src="/images/logo/logo.jpeg"
-            alt="TrueVoice Logo"
+            src="/icon.svg"
+            alt="VITALVOICE Logo"
             className="h-5 w-5 rounded object-cover shrink-0"
           />
-          <span className="text-orange-500 ml-1">TRUE</span>
+          <span className="text-orange-500 ml-1">VITAL</span>
           <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
         <div className="hidden md:flex items-center gap-2 rounded-full border border-neutral-200 bg-white/70 px-3 py-1">

@@ -18,11 +18,11 @@ export default function NavBar() {
     <nav className="w-full h-20 border-b border-gray-100 flex items-center justify-between px-6 md:px-12 bg-white sticky top-0 z-50">
       <Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-lg font-bold tracking-tight shrink-0">
         <img
-          src="/images/logo/logo.jpeg"
-          alt="TrueVoice Logo"
+          src="/icon.svg"
+          alt="VITALVOICE Logo"
           className="h-5 w-5 rounded object-cover shrink-0"
         />
-        <span className="text-orange-500 ml-1">TRUE</span>
+        <span className="text-orange-500 ml-1">VITAL</span>
         <span className="text-neutral-900 -ml-1">VOICE</span>
       </Link>
 

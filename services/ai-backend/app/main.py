@@ -13,10 +13,10 @@ from app.services.embeddings import generate_embedding
 from app.services import nvidia_client
 import httpx
 
-logger = logging.getLogger("truevoice")
+logger = logging.getLogger("vitalvoice")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-app = FastAPI(title="TrueVoice AI Service")
+app = FastAPI(title="VITALVOICE AI Service")
 
 origins = [
 	"https://truevoice-utbp.onrender.com",

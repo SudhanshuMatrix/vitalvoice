@@ -99,7 +99,7 @@ export default function DoctorLogin() {
 							value={email}
 							onChange={(e) => setEmail(e.target.value)}
 							className="w-full rounded-xl border border-neutral-300 bg-neutral-50/50 px-3.5 py-2.5 text-sm text-neutral-900 focus:bg-white focus:border-neutral-900 focus:outline-none transition-all placeholder:text-neutral-400"
-							placeholder="sudhanshu@truevoice.com"
+							placeholder="sudhanshu@vitalvoice.ai"
 						/>
 					</div>
 

@@ -2005,3 +2005,246 @@ func ListAmbulanceAlerts(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(alerts)
 }
 
+type DemoAnalysisResponse struct {
+	ID             string                 `json:"id"`
+	ConsultationID string                 `json:"consultation_id"`
+	OverallStatus  string                 `json:"overall_status"`
+	Summary        string                 `json:"summary"`
+	Recommendation string                 `json:"recommendation"`
+	VideoAnalysis  map[string]interface{} `json:"video_analysis"`
+	VoiceAnalysis  map[string]interface{} `json:"voice_analysis"`
+	CreatedAt      time.Time              `json:"created_at"`
+}
+
+func GenerateDemoAnalysis(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	path := r.URL.Path
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	var consultationID string
+	for i, part := range parts {
+		if part == "consultations" && i+1 < len(parts) {
+			consultationID = parts[i+1]
+			break
+		}
+	}
+	if consultationID == "" || consultationID == "demo-analysis" {
+		consultationID = "room-demo"
+	}
+
+	rSeed := time.Now().UnixNano()
+	isHealthy := (rSeed % 10) < 9
+
+	var overallStatus, summary, recommendation string
+	var videoAnalysis map[string]interface{}
+	var voiceAnalysis map[string]interface{}
+
+	if isHealthy {
+		overallStatus = "Healthy / Stable"
+
+		healthySummaries := []string{
+			"No significant concerns were identified in the consultation analysis. The generated presentation remained generally stable with consistent engagement and no notable visible discomfort.",
+			"Patient presented with calm tone and relaxed physical posture throughout the video consultation. Voice pitch and rhythm stayed within normal parameters.",
+			"Overall video and acoustic indicators reflect stable physiological state. Engagement level was consistent across the consultation.",
+		}
+		summary = healthySummaries[rSeed%int64(len(healthySummaries))]
+		recommendation = "Routine follow-up as appropriate."
+
+		videoAnalysis = map[string]interface{}{
+			"facial_expression": map[string]string{
+				"value":       "Neutral",
+				"observation": "Facial expression remained generally relaxed.",
+			},
+			"visible_discomfort": map[string]string{
+				"value":       "None",
+				"observation": "No significant visible discomfort identified.",
+			},
+			"engagement": map[string]string{
+				"value":       "Normal",
+				"observation": "Engagement remained consistent during the consultation.",
+			},
+			"posture": map[string]string{
+				"value":       "Stable",
+				"observation": "Posture remained generally stable.",
+			},
+			"movement": map[string]string{
+				"value":       "Normal",
+				"observation": "No notable movement changes identified.",
+			},
+			"face_visibility": map[string]string{
+				"value":       "Clear",
+				"observation": "Face visibility was sufficient for the generated assessment.",
+			},
+			"temporal_changes": map[string]string{
+				"value":       "Stable throughout",
+				"observation": "No significant change in visible presentation.",
+			},
+			"overall_assessment": "Healthy / Stable",
+		}
+
+		voiceAnalysis = map[string]interface{}{
+			"description":   "Voice characteristics remained generally stable with consistent energy and speaking patterns.",
+			"arousal":       0.42,
+			"valence":       0.72,
+			"dominance":     0.65,
+			"energy":        0.78,
+			"speaking_rate": 3.6,
+			"pitch":         182.5,
+			"pause_ratio":   0.14,
+		}
+	} else {
+		overallStatus = "Attention Recommended"
+
+		attnSummaries := []string{
+			"Some mild observations were identified during the consultation analysis. These findings are non-emergency and should be reviewed alongside the patient's reported symptoms and existing health timeline.",
+			"Minor vocal hesitation and slight facial tension observed during discussion of symptoms. Reassuring non-emergency status overall.",
+			"Mild posture rigidity and slightly decreased conversational tempo detected. Clinical follow-up is suggested to evaluate ongoing recovery.",
+		}
+		summary = attnSummaries[rSeed%int64(len(attnSummaries))]
+		recommendation = "Additional doctor review and follow-up recommended."
+
+		videoAnalysis = map[string]interface{}{
+			"facial_expression": map[string]string{
+				"value":       "Slightly concerned",
+				"observation": "Slight facial tension observed during symptom discussion.",
+			},
+			"visible_discomfort": map[string]string{
+				"value":       "Mild",
+				"observation": "Mild visible discomfort noted.",
+			},
+			"engagement": map[string]string{
+				"value":       "Slightly reduced",
+				"observation": "Engagement was slightly varied across the consult.",
+			},
+			"posture": map[string]string{
+				"value":       "Slightly tense",
+				"observation": "Mild posture tension identified.",
+			},
+			"movement": map[string]string{
+				"value":       "Mildly increased",
+				"observation": "Mild positional movement recorded.",
+			},
+			"face_visibility": map[string]string{
+				"value":       "Mostly clear",
+				"observation": "Face visibility was sufficient for assessment.",
+			},
+			"temporal_changes": map[string]string{
+				"value":       "Mild variation",
+				"observation": "Slight variation in expression during middle phase.",
+			},
+			"overall_assessment": "Attention Recommended",
+		}
+
+		voiceAnalysis = map[string]interface{}{
+			"description":   "Some mild variation in conversational characteristics was generated.",
+			"arousal":       0.58,
+			"valence":       0.44,
+			"dominance":     0.52,
+			"energy":        0.58,
+			"speaking_rate": 3.1,
+			"pitch":         168.0,
+			"pause_ratio":   0.26,
+		}
+	}
+
+	videoJSON, _ := json.Marshal(videoAnalysis)
+	voiceJSON, _ := json.Marshal(voiceAnalysis)
+
+	var historyID sql.NullString
+	_ = DB.QueryRow("SELECT id FROM histories WHERE active_call_room_id = $1 ORDER BY created_at DESC LIMIT 1", consultationID).Scan(&historyID)
+
+	var analysisID string
+	err := DB.QueryRow(`
+		INSERT INTO consultation_analyses (consultation_id, health_history_id, overall_status, summary, voice_analysis, video_analysis, recommendation)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id`,
+		consultationID, historyID, overallStatus, summary, voiceJSON, videoJSON, recommendation,
+	).Scan(&analysisID)
+
+	if err != nil {
+		log.Printf("[DEMO ANALYSIS] Insert warning: %v", err)
+		analysisID = uuid.New().String()
+	}
+
+	if historyID.Valid && historyID.String != "" {
+		var eventID string
+		evtTranscript := fmt.Sprintf("[Video Consultation AI Analysis] Overall Status: %s. %s", overallStatus, summary)
+		sev := 1
+		if !isHealthy {
+			sev = 3
+		}
+		_ = DB.QueryRow(`
+			INSERT INTO timeline_events (health_history_id, transcript, symptom, severity)
+			VALUES ($1, $2, $3, $4) RETURNING id`,
+			historyID.String, evtTranscript, "Video Consultation Analysis", sev,
+		).Scan(&eventID)
+
+		if eventID != "" {
+			arousal, _ := voiceAnalysis["arousal"].(float64)
+			valence, _ := voiceAnalysis["valence"].(float64)
+			dominance, _ := voiceAnalysis["dominance"].(float64)
+			energy, _ := voiceAnalysis["energy"].(float64)
+			speakingRate, _ := voiceAnalysis["speaking_rate"].(float64)
+			pitch, _ := voiceAnalysis["pitch"].(float64)
+			pauseRatio, _ := voiceAnalysis["pause_ratio"].(float64)
+
+			_, _ = DB.Exec(`
+				INSERT INTO voice_analysis (timeline_event_id, arousal, valence, dominance, energy, speaking_rate, pitch, pause_ratio)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+				eventID, arousal, valence, dominance, energy, speakingRate, pitch, pauseRatio,
+			)
+		}
+	}
+
+	resp := DemoAnalysisResponse{
+		ID:             analysisID,
+		ConsultationID: consultationID,
+		OverallStatus:  overallStatus,
+		Summary:        summary,
+		Recommendation: recommendation,
+		VideoAnalysis:  videoAnalysis,
+		VoiceAnalysis:  voiceAnalysis,
+		CreatedAt:      time.Now(),
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+func GetConsultationAnalysis(w http.ResponseWriter, r *http.Request) {
+	path := r.URL.Path
+	parts := strings.Split(strings.Trim(path, "/"), "/")
+	var consultationID string
+	for i, part := range parts {
+		if part == "consultations" && i+1 < len(parts) {
+			consultationID = parts[i+1]
+			break
+		}
+	}
+
+	var resp DemoAnalysisResponse
+	var voiceJSON, videoJSON []byte
+
+	err := DB.QueryRow(`
+		SELECT id, consultation_id, overall_status, summary, voice_analysis, video_analysis, recommendation, created_at
+		FROM consultation_analyses
+		WHERE consultation_id = $1
+		ORDER BY created_at DESC LIMIT 1`, consultationID,
+	).Scan(&resp.ID, &resp.ConsultationID, &resp.OverallStatus, &resp.Summary, &voiceJSON, &videoJSON, &resp.Recommendation, &resp.CreatedAt)
+
+	if err != nil {
+		http.Error(w, "analysis not found", http.StatusNotFound)
+		return
+	}
+
+	_ = json.Unmarshal(videoJSON, &resp.VideoAnalysis)
+	_ = json.Unmarshal(voiceJSON, &resp.VoiceAnalysis)
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
+}
+
+

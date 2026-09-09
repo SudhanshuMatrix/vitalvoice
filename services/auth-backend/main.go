@@ -133,6 +133,23 @@ func main() {
 
 	mux.HandleFunc("/api/auth/aadhaar-login", AadhaarLogin)
 
+	// Consultation Demo Analysis
+	consultationHandler := func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/demo-analysis") {
+			GenerateDemoAnalysis(w, r)
+		} else if strings.HasSuffix(r.URL.Path, "/analysis") {
+			GetConsultationAnalysis(w, r)
+		} else {
+			if r.Method == http.MethodPost {
+				GenerateDemoAnalysis(w, r)
+			} else {
+				GetConsultationAnalysis(w, r)
+			}
+		}
+	}
+	mux.HandleFunc("/api/consultations/", consultationHandler)
+	mux.HandleFunc("/consultations/", consultationHandler)
+
 	// Access requests
 	mux.HandleFunc("/api/access-requests", func(w http.ResponseWriter, r *http.Request) {
 		AuthMiddleware(http.HandlerFunc(RequestAccess)).ServeHTTP(w, r)

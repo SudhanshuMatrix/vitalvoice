@@ -1,6 +1,6 @@
 {
-  "name": "TrueVoice Patient Checkup Portal",
-  "short_name": "TrueVoice",
+  "name": "VITALVOICE AI Patient Checkup Portal",
+  "short_name": "VITALVOICE AI",
   "description": "AI Patient Pre-Screening & Doctor Assistance Platform",
   "start_url": "/",
   "display": "standalone",

@@ -142,6 +142,7 @@ export default function ReportPage() {
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<ReportBody | null>(null);
+  const [consultAnalysis, setConsultAnalysis] = useState<any | null>(null);
 
   useEffect(() => {
     if (!room) return;
@@ -156,6 +157,19 @@ export default function ReportPage() {
         const get = await fetch(`/api/report/${encodeURIComponent(room)}`);
         if (!get.ok) throw new Error(`GET ${get.status}`);
         const data = (await get.json()) as ReportBody;
+
+        // Fetch demo consultation analysis
+        try {
+          let cRes = await fetch(`/consultations/${encodeURIComponent(room)}/analysis`);
+          if (!cRes.ok) {
+            cRes = await fetch(`/consultations/${encodeURIComponent(room)}/demo-analysis`, { method: "POST" });
+          }
+          if (cRes.ok) {
+            const cData = await cRes.json();
+            if (!cancelled) setConsultAnalysis(cData);
+          }
+        } catch {}
+
         if (!cancelled) {
           setReport(data);
           setState("ready");
@@ -310,6 +324,85 @@ export default function ReportPage() {
           </div>
         )}
 
+        {/* VITALVOICE AI Consultation Analysis Section */}
+        {consultAnalysis && (
+          <section className="mb-12 border border-neutral-200 rounded-2xl p-6 bg-neutral-50/60 shadow-xs space-y-5 print:break-inside-avoid">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-neutral-200 pb-3">
+              <div>
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-orange-600 block">
+                  VITALVOICE AI Consultation Analysis
+                </span>
+                <h3 className="text-lg font-bold text-neutral-900">
+                  Post-Video Consultation Health Summary
+                </h3>
+              </div>
+              <span
+                className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider self-start sm:self-center ${
+                  consultAnalysis.overall_status?.includes("Healthy")
+                    ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                    : "bg-amber-100 text-amber-800 border border-amber-300"
+                }`}
+              >
+                {consultAnalysis.overall_status}
+              </span>
+            </div>
+
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 font-mono block mb-1">
+                AI Summary
+              </span>
+              <p className="text-xs text-neutral-700 leading-relaxed font-sans">
+                {consultAnalysis.summary}
+              </p>
+            </div>
+
+            {/* 8 Primary Parameters Table */}
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 font-mono block mb-2">
+                Video Analysis Parameters (8 Primary)
+              </span>
+              <div className="border border-neutral-200 rounded-xl overflow-hidden bg-white text-xs">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-neutral-200 bg-neutral-100/70 text-[9px] font-mono uppercase text-neutral-500">
+                      <th className="py-2 px-3">Parameter</th>
+                      <th className="py-2 px-3 text-right">Result</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-neutral-100">
+                    {Object.entries(consultAnalysis.video_analysis || {}).map(([key, val]: [string, any]) => {
+                      if (key === "overall_assessment") return null;
+                      const label = key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+                      const displayVal = typeof val === "object" ? val?.value : val;
+                      return (
+                        <tr key={key}>
+                          <td className="py-1.5 px-3 text-neutral-700 font-medium">{label}</td>
+                          <td className="py-1.5 px-3 text-right font-semibold text-neutral-900">{displayVal || "N/A"}</td>
+                        </tr>
+                      );
+                    })}
+                    <tr className="bg-neutral-50 font-bold border-t border-neutral-200">
+                      <td className="py-2 px-3 text-orange-600">Overall Video Assessment</td>
+                      <td className="py-2 px-3 text-right text-orange-600">
+                        {consultAnalysis.video_analysis?.overall_assessment || consultAnalysis.overall_status}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="p-3 bg-orange-50 border border-orange-200 rounded-xl text-xs text-orange-800">
+              <span className="font-bold uppercase tracking-wider text-[9px] font-mono block mb-0.5">Recommendation</span>
+              {consultAnalysis.recommendation}
+            </div>
+
+            <div className="text-[9px] font-mono text-neutral-500 pt-1">
+              ℹ️ AI-generated information is intended to support clinical review and is not a substitute for professional medical judgment.
+            </div>
+          </section>
+        )}
+
         {/* Small summary */}
         <section className="border-t border-gray-200 pt-6">
           <div className="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">
@@ -320,7 +413,7 @@ export default function ReportPage() {
           </p>
           <button
             onClick={() => window.print()}
-            className="print:hidden mt-6 px-4 py-2 border border-black text-black hover:bg-black hover:text-white transition-all uppercase text-[10px] font-bold tracking-widest"
+            className="print:hidden mt-6 px-4 py-2 border border-black text-black hover:bg-black hover:text-white transition-all uppercase text-[10px] font-bold tracking-widest cursor-pointer"
           >
             Print / PDF
           </button>

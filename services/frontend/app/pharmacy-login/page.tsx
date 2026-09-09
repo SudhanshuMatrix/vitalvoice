@@ -94,7 +94,7 @@ export default function PharmacyLogin() {
 							{mode === "login" ? "Medical Shop Sign In" : "Register Pharmacy Shop"}
 						</h2>
 						<p className="text-xs text-neutral-500 mt-1">
-							{mode === "login" ? "Bid on patient medicine home delivery orders" : "Partner with TrueVoice for medicine home delivery"}
+							{mode === "login" ? "Bid on patient medicine home delivery orders" : "Partner with VITALVOICE for medicine home delivery"}
 						</p>
 					</div>
 
@@ -237,7 +237,7 @@ export default function PharmacyLogin() {
 			{/* Footer */}
 			<footer className="border-t border-neutral-100 px-4 py-3 relative z-10 bg-white/80 backdrop-blur-xs text-center shrink-0">
 				<p className="text-[9px] sm:text-[10px] font-mono uppercase tracking-[0.2em] text-neutral-400">
-					TrueVoice Pharmacy Bidding Portal · Partner Shop Network
+					VITALVOICE Pharmacy Bidding Portal · Partner Shop Network
 				</p>
 			</footer>
 		</div>

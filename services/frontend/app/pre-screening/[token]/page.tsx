@@ -7,18 +7,18 @@ import { cn } from "@/lib/utils";
 import { BACKEND_HTTP } from "@/lib/types";
 import MedicineDeliveryModal from "@/components/MedicineDeliveryModal";
 
-const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "TrueVoice Assistant";
+const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "VITALVOICE Assistant";
 
 const TRANSLATIONS = {
 	en: {
-		welcome: "Welcome to TrueVoice Checkup",
+		welcome: "Welcome to VITALVOICE Checkup",
 		instructions: "Please select your preferred language and click the microphone to speak with the AI assistant.",
 		start: "Start Interview",
 		listening: "Listening... speak now",
 		tapToSpeak: "Tap microphone to speak your answer",
 		stopSpeaking: "Tap to stop recording",
 		submit: "Send text instead",
-		processing: "TrueVoice is processing your answer...",
+		processing: "VITALVOICE is processing your answer...",
 		uploadHeader: "Upload Medical Records (Optional)",
 		uploadDesc: "You can upload X-rays, scan copies, prescriptions, or medicine packaging photos.",
 		selectFile: "Take Photo or Select File",
@@ -1115,7 +1115,7 @@ export default function PatientPreScreening() {
 		return (
 			<div className="min-h-screen flex items-center justify-center bg-white text-neutral-900">
 				<span className="text-[10px] sm:text-xs font-mono uppercase tracking-[0.12em] sm:tracking-[0.25em] text-neutral-400 flex flex-col sm:flex-row items-center gap-2">
-					<span>Loading TrueVoice Checkup</span>
+					<span>Loading VITALVOICE Checkup</span>
 					<span className="flex gap-1 items-center justify-center pl-1">
 						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
 						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
@@ -1487,11 +1487,11 @@ export default function PatientPreScreening() {
 			<header className="relative z-40 border-b border-neutral-100 bg-white/90 backdrop-blur-sm px-3 py-2.5 sm:px-6 flex items-center justify-between gap-2">
 				<div className="flex items-center gap-1.5 font-['Space_Grotesk'] text-xs sm:text-sm font-bold tracking-tight shrink-0">
 					<img
-						src="/images/logo/logo.jpeg"
-						alt="TrueVoice Logo"
+						src="/icon.svg"
+						alt="VITALVOICE Logo"
 						className="h-5 w-5 sm:h-6 sm:w-6 rounded object-cover shrink-0"
 					/>
-					<span className="text-orange-500 ml-0.5">TRUE</span>
+					<span className="text-orange-500 ml-0.5">VITAL</span>
 					<span className="text-neutral-900 -ml-1">VOICE</span>
 
 					{/* Online status indicator */}

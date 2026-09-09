@@ -72,13 +72,13 @@ export default function PwaInstallPrompt() {
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-4 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
-              src="/images/logo/logo.jpeg"
-              alt="TrueVoice Logo"
+              src="/icon.svg"
+              alt="VITALVOICE Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
             <div className="min-w-0 flex-1">
               <h4 className="font-['Space_Grotesk'] font-bold text-sm text-neutral-900">
-                Install TrueVoice App
+                Install VITALVOICE App
               </h4>
               <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
                 Add to your home screen for a seamless clinical voice intelligence experience.
@@ -107,13 +107,13 @@ export default function PwaInstallPrompt() {
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:right-5 md:bottom-5 md:w-[360px] z-[9999] bg-white border border-neutral-200 rounded-xl shadow-2xl p-4 md:p-5 flex flex-col gap-3 animate-in fade-in slide-in-from-bottom-5 duration-300">
           <div className="flex items-start gap-3">
             <img
-              src="/images/logo/logo.jpeg"
-              alt="TrueVoice Logo"
+              src="/icon.svg"
+              alt="VITALVOICE Logo"
               className="h-10 w-10 rounded-lg object-cover border border-neutral-100 shadow-sm shrink-0"
             />
             <div className="min-w-0 flex-1">
               <h4 className="font-['Space_Grotesk'] font-bold text-sm text-neutral-900">
-                Add TrueVoice to Home Screen
+                Add VITALVOICE to Home Screen
               </h4>
               <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
                 Install the app on iOS for faster access and fullscreen capability.
@@ -154,12 +154,12 @@ export default function PwaInstallPrompt() {
             <div className="flex justify-between items-start">
               <div className="flex items-center gap-2.5">
                 <img
-                  src="/images/logo/logo.jpeg"
-                  alt="TrueVoice Logo"
+                  src="/icon.svg"
+                  alt="VITALVOICE Logo"
                   className="h-9 w-9 rounded-lg object-cover"
                 />
                 <h3 className="font-['Space_Grotesk'] font-bold text-base text-neutral-900">
-                  Install TrueVoice on iOS
+                  Install VITALVOICE on iOS
                 </h3>
               </div>
               <button 
@@ -173,7 +173,7 @@ export default function PwaInstallPrompt() {
             </div>
             
             <p className="text-xs text-neutral-500 leading-relaxed">
-              Safari on iOS does not support one-click installations. Please follow these simple steps to add TrueVoice to your device:
+              Safari on iOS does not support one-click installations. Please follow these simple steps to add VITALVOICE to your device:
             </p>
 
             <div className="flex flex-col gap-3.5 text-xs text-neutral-700 bg-neutral-50 p-4 rounded-xl border border-neutral-100">

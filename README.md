@@ -1,306 +1,304 @@
-# TrueVoice
+# 🩺 VitalVoice - AI-Powered Medical Consultation & Clinical Intelligence Platform
 
-**Clinical voice intelligence that listens for what patients don't say.**
-
-**Smart India Hackathon 2026 (SIH 2026) Submission**  
-*Originally prototyped at the [Voice AI Hack](https://lu.ma/voiceaihack) (London, 2026) — **Voice & Medical** track, sponsored by Thymia and Speechmatics.*
+> **Smart India Hackathon (SIH 2025) Project**  
+> An end-to-end, multi-service clinical intelligence platform bridging real-time voice/video telemedicine, AI pre-screening, live audio transcription, prescription OCR, drug concordance verification, and automated pharmacy fulfillment.
 
 ---
 
-## What It Does
-
-Patients routinely minimise symptoms during GP consultations: *"I'm fine, just a bit tired."* The words say one thing; the voice says another. TrueVoice catches that gap **in real time**.
-
-During the consultation we run three signals in parallel:
-
-1. **Medical STT** (Speechmatics) — an accurate clinical transcript, with speaker diarization for single-mic mode.
-2. **Voice biomarkers** (Thymia Sentinel — Helios, Apollo, Psyche) — per-utterance distress, mood/energy, and affect scores.
-3. **Concordance engine** — a rolling matcher over the transcript for minimisation phrases (*"I'm fine", "sleeping well"*), gated against the biomarker window.
-
-When the patient's words and their voice diverge, Claude Haiku 4.5 writes a one-sentence clinical gloss (< 1 s) and it lands on the clinician's dashboard. At the end, Claude Sonnet 4.6 synthesises every flag, transcript, and biomarker reading into a one-page evidence report.
-
-No audio is ever persisted. Rooms are ephemeral and live only in memory.
+![VitalVoice Banner](I will add it)
+> **[Image Placeholder: Project Header Banner]** — *I will add it*
 
 ---
 
-## How It Works
+## 📋 Table of Contents
 
-Audio is captured in the browser, downsampled to 16 kHz PCM16 in an `AudioWorklet`, and streamed to FastAPI over WebSockets as 40 ms binary frames. The backend fans each frame out to Speechmatics and Thymia in parallel, merges their outputs in the concordance engine, and publishes every event onto a per-room async event bus that the clinician dashboard subscribes to.
+- [Overview](#-overview)
+- [Key Features](#-key-features)
+- [Visual Showcase & Screenshots](#-visual-showcase--screenshots)
+- [System Architecture & Tech Stack](#-system-architecture--tech-stack)
+- [Repository Structure](#-repository-structure)
+- [Getting Started](#-getting-started)
+  - [Prerequisites](#prerequisites)
+  - [Environment Configuration](#environment-configuration)
+  - [Running with One-Command Runner](#1-one-command-runner-recommended)
+  - [Running with Docker Compose](#2-docker-compose)
+  - [Manual Local Development](#3-manual-local-development)
+- [Makefile Commands](#-makefile-commands)
+- [API & Real-Time WebSocket Specifications](#-api--real-time-websocket-specifications)
+- [Contributing & License](#-contributing--license)
 
-```mermaid
-flowchart LR
-    MIC["Microphone\n48 kHz"] --> AW["AudioWorklet\n→ 16 kHz PCM16"]
-    AW -->|"WS binary frames\n640 samples / 40ms"| BE["Backend\n/ws/audio"]
+---
 
-    BE --> STT["Speechmatics\nMedical STT"]
-    BE --> BIO["Thymia Biomarkers\nHelios · Apollo · Psyche"]
+## 💡 Overview
 
-    STT --> CE["Concordance Engine"]
-    BIO --> CE
+**VitalVoice** is an advanced healthcare solution created to modernize remote clinical consultations and streamline patient care workflows. By uniting multi-agent AI services, low-latency audio/video streaming, and a high-performance Go backend with PostgreSQL vector search (`pgvector`), VitalVoice empowers medical professionals and patients with:
 
-    CE --> CL["Claude Haiku 4.5\nHot-path gloss < 1s"]
-    CL --> EB["EventBus\nper-room pub/sub"]
-    EB -->|"WS stream"| DASH["Clinician Dashboard"]
-    DASH -->|"end of consult"| RPT["Claude Sonnet 4.6\nEvidence Report"]
+1. **Intelligent Patient Intake**: Secure pre-screening links that collect symptoms and medical history prior to consultations.
+2. **AI Telemedicine Copilot**: Real-time voice transcription, live clinical decision support, differential diagnosis suggestions, and emergency triage alerts.
+3. **Safety & Concordance Guardrails**: Automated prescription OCR parsing and drug interaction checks to prevent adverse drug reactions.
+4. **Pharmacy Operations Hub**: Synchronized pharmacy inventory, digital prescription fulfillment, and order tracking.
+
+---
+
+## ✨ Key Features
+
+### 🤖 1. AI-Powered Patient Pre-Screening
+- Generate tokenized screening links for instant patient onboarding.
+- Automated collection of chief complaints, medical background, and vitals.
+- AI pre-analysis providing doctors with structured clinical summaries before the session begins.
+
+### 🎙️ 2. Real-Time Consultation & Voice AI Copilot
+- High-concurrency WebSockets for live audio and video streaming.
+- Sub-second speech-to-text (STT) transcription.
+- Real-time AI consultation assistant analyzing conversation transcripts to flag symptoms, recommend tests, and summarize doctor-patient dialogue.
+
+### 📄 3. Prescription OCR & Medical Document Intelligence
+- Optical Character Recognition (OCR) for uploaded handwritten/printed prescriptions and lab diagnostic reports.
+- Automatic extraction of medicine names, dosages, frequency, and duration.
+
+### ⚠️ 4. Drug Concordance & Interaction Verification
+- Vector embeddings (`pgvector`) for fast medical database lookup.
+- AI safety engine evaluating drug-drug interactions, contraindications, and potential dosage errors before prescription issuance.
+
+### 🚨 5. Emergency SOS & Dispatch Alert System
+- Automated sentiment and severity scoring during consultations.
+- One-click emergency ambulance triggering with real-time alert notifications broadcast to doctors and dispatchers.
+
+### 🏬 6. Integrated Pharmacy Portal
+- Dedicated pharmacy management interface for managing drug stocks and processing prescriptions.
+- Automated validation of incoming prescriptions against inventory.
+
+### 🔐 7. Multi-Role Authentication & Security
+- Role-based security for Doctors, Patients, and Pharmacists.
+- Support for traditional JWT login and Aadhaar-based identity verification.
+
+---
+
+## 📸 Visual Showcase & Screenshots
+
+### 📱 Patient Pre-Screening Interface
+![Pre-Screening Interface](I will add it)
+> **[Image Placeholder: Patient Pre-Screening Mobile & Desktop UI]** — *I will add it*
+
+---
+
+### 🎙️ Doctor Consultation Room & Live AI Copilot
+![Doctor Consultation Screen](I will add it)
+> **[Image Placeholder: Live Video/Voice Call Interface with AI Copilot & Transcription]** — *I will add it*
+
+---
+
+### 📄 Clinical Report & Summary Generation
+![Clinical Report](I will add it)
+> **[Image Placeholder: Automated Clinical Report & Diagnosis Summary]** — *I will add it*
+
+---
+
+### 💊 Pharmacy Management Dashboard
+![Pharmacy Portal](I will add it)
+> **[Image Placeholder: Pharmacy Inventory & Prescription Verification Screen]** — *I will add it*
+
+---
+
+## 🏗️ System Architecture & Tech Stack
+
+![System Architecture Diagram](I will add it)
+> **[Image Placeholder: Architecture & Data Flow Diagram]** — *I will add it*
+
+### 🛠️ Technology Stack
+
+| Layer | Technology / Tools |
+| :--- | :--- |
+| **Frontend UI** | Next.js 15, React 19, TypeScript, Tailwind CSS, Framer Motion, Lucide Icons |
+| **Core Backend** | Go (Golang 1.22+), Gorilla WebSockets, JWT Authentication, Native HTTP Mux |
+| **AI Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic, Librosa, PyTorch |
+| **AI Models & Cloud APIs** | Groq API (LLaMA 3/3.3), NVIDIA NeMo/Nemotron, Speechmatics STT, Sentence-Transformers |
+| **Database & Vector Search** | PostgreSQL with `pgvector` (Vector Similarity Search & Patient History Storage) |
+| **DevOps & Tooling** | Docker, Docker Compose, Makefile, Python Service Orchestration Runner |
+
+---
+
+## 📁 Repository Structure
+
+```text
+VitalVoice/
+├── docker/                     # Dockerfiles for individual services
+│   ├── Dockerfile.ai
+│   ├── Dockerfile.frontend
+│   └── Dockerfile.go
+├── docs/                       # Project documentation & reference material
+├── services/
+│   ├── ai-backend/             # Python FastAPI Service (Voice AI, OCR, Concordance, STT)
+│   │   ├── app/
+│   │   │   ├── api/            # API Endpoints
+│   │   │   ├── services/       # Groq, NVIDIA, Speechmatics & Voice/Video analysis modules
+│   │   │   └── ws/             # WebSocket handlers for real-time AI
+│   │   ├── pyproject.toml
+│   │   └── requirements.txt
+│   ├── auth-backend/           # Go Core Backend (Auth, Database, Prescriptions, WS Server)
+│   │   ├── auth.go
+│   │   ├── db.go
+│   │   ├── handlers.go
+│   │   ├── main.go
+│   │   └── pharmacy_handlers.go
+│   └── frontend/               # Next.js 15 Web Application
+│       ├── app/                # App Router Pages (Consultation, Pre-screening, Dashboards)
+│       ├── components/         # Reusable UI Components
+│       └── package.json
+├── .env                        # Master environment configuration file
+├── docker-compose.yml          # Container orchestration configuration
+├── Makefile                    # Developer workflow automation script
+└── run_services.py             # Cross-platform concurrent service runner
 ```
 
-
-
-### Signal pipeline
-
-
-| Stage                            | Service           | Target latency |
-| -------------------------------- | ----------------- | -------------- |
-| Medical transcription            | Speechmatics RT   | ~200 ms        |
-| Distress / stress score (Helios) | Thymia            | per utterance  |
-| Mood / energy score (Apollo)     | Thymia            | per utterance  |
-| Affect breakdown (Psyche)        | Thymia            | per utterance  |
-| Minimisation flag gloss          | Claude Haiku 4.5  | < 1 s          |
-| End-of-consult evidence report   | Claude Sonnet 4.6 | on demand      |
-
-
 ---
 
-## Consultation Modes
-
-TrueVoice runs the same pipeline in two environments:
-
-- **Telehealth** (`/online`) — patient and clinician on separate devices. A lightweight WebRTC signaling relay in the backend pairs them; patient audio is tee'd to the pipeline. The clinician's screen shows the video call *and* the live dashboard.
-- **In-person** (`/in-person`) — one laptop on the desk. A single microphone captures both voices; Speechmatics speaker diarization (`max_speakers=2`) attributes each utterance to clinician or patient. The dashboard lives on a second monitor.
-
-```mermaid
-graph TD
-    A[TrueVoice] --> B[Telehealth]
-    A --> C[In-person]
-    B --> B1["Browser WebRTC\npatient + clinician on separate devices"]
-    C --> C1["Single laptop mic\ndiarization splits the two speakers"]
-```
-
-
-
----
-
-## Screenshots
-
-### Landing page
-
-![Landing page showing the two consultation modes and the TrueVoice value proposition](docs/images/landing.png)
-
-### Clinician dashboard
-
-*Live transcript lane, Helios/Apollo/Psyche biomarker bars, and concordance flag cards. Each flag pairs the minimisation phrase with the biomarker evidence that triggered it and Claude's gloss.*
-
-![Clinician dashboard with live transcript, concordance meter, biomarker bars, and flag cards](docs/images/dashboard.png)
-
-### Telehealth call (GP view)
-
-*The clinician's screen during a live telehealth consult. WebRTC video sits alongside the full diagnostic surface: patient tile, live diarized transcript, concordance meter, biomarker bars, and the gap panel waiting to fire when minimisation meets biomarker evidence.*
-
-![Clinician telehealth view with patient video tile, live transcript, and diagnostic dashboard side by side](docs/images/telehealth.png)
-
-### Evidence report
-
-*Clicking **Generate Report** at the end of the consult calls Claude Sonnet 4.6 with the full transcript, every biomarker reading, and every flag. The output is a structured one-page brief the GP can review and attach to the patient record.*
-
-![Evidence report listing concordance gaps with quoted utterances and biomarker evidence](docs/images/report.png)
-
----
-
-## Tech Stack
-
-**Backend** — Python 3.11 · FastAPI · WebSockets · `speechmatics-rt` · `thymia-sentinel` · Anthropic SDK · `uv`
-
-**Frontend** — Next.js 16 · React 19 · TypeScript · Tailwind CSS 4 · AudioWorklet · WebRTC · `npm`
-
-**AI** — Claude Haiku 4.5 (`claude-haiku-4-5`) for sub-second gloss · Claude Sonnet 4.6 (`claude-sonnet-4-6`) for end-of-consult synthesis
-
----
-
-## Getting Started
+## 🚀 Getting Started
 
 ### Prerequisites
 
+Ensure you have the following installed on your machine:
+- **Go**: `v1.22` or higher
+- **Python**: `v3.11` or higher
+- **Node.js**: `v18.0` or higher (`npm` / `npx`)
+- **Docker & Docker Compose** *(Optional, recommended for database setup)*
+- **PostgreSQL with `pgvector`** (If running database locally outside Docker)
 
-| Tool                             | Version                  | Why                                               |
-| -------------------------------- | ------------------------ | ------------------------------------------------- |
-| Python                           | ≥ 3.11                   | Backend runtime                                   |
-| [uv](https://docs.astral.sh/uv/) | latest                   | Backend deps / runner                             |
-| Node.js                          | ≥ 20                     | Frontend runtime                                  |
-| npm                              | ≥ 10                     | Package install (lockfile is `package-lock.json`) |
-| A modern browser                 | Chrome, Edge, Safari 17+ | `AudioWorklet` + microphone permission            |
+---
 
+### Environment Configuration
 
-### API keys
-
-You need three keys before running anything:
-
-
-| Variable               | Where to get it                                                                                  |
-| ---------------------- | ------------------------------------------------------------------------------------------------ |
-| `SPEECHMATICS_API_KEY` | [speechmatics.com](https://www.speechmatics.com) — sign up, create an API key under *API Access* |
-| `THYMIA_API_KEY`       | [thymia.ai](https://www.thymia.ai) — request access to the Sentinel SDK                          |
-| `ANTHROPIC_API_KEY`    | [console.anthropic.com](https://console.anthropic.com) — create a key under *API Keys*           |
-
-
-### 1. Backend
-
-```bash
-cd backend
-cp .env.example .env
-# fill in the three keys in .env
-uv sync
-uv run uvicorn app.main:app --reload
-```
-
-Server listens on `http://localhost:8000`. Verify with:
-
-```bash
-curl http://localhost:8000/health
-# → {"ok":true}
-```
-
-`backend/.env`:
+Create a `.env` file in the root directory (or copy from existing environment template):
 
 ```env
-SPEECHMATICS_API_KEY=your-speechmatics-key
-THYMIA_API_KEY=your-thymia-key
-ANTHROPIC_API_KEY=your-anthropic-key
-ALLOWED_ORIGINS=http://localhost:3000
+# Database Configuration
+DATABASE_URL=postgres://postgres:secure-db-password-123@localhost:5432/VitalVoice?sslmode=disable
+
+# Authentication Secrets
+JWT_SECRET=your-super-secret-jwt-key
+
+# AI Service Credentials
+GROQ_API_KEY=gsk_your_groq_api_key_here
+HF_TOKEN=hf_your_huggingface_token_here
+
+# Microservice Inter-communication URLs
+AI_SERVICE_URL=http://localhost:8000
+GO_BACKEND_URL=http://localhost:5000
+
+# Frontend Configuration
+NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:5000
+NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:5000
+NEXT_PUBLIC_AI_ASSISTANT_NAME=VitalVoice Copilot
 ```
 
-### 2. Frontend
+---
+
+### 1. One-Command Runner (Recommended)
+
+You can launch all 3 microservices (Go Backend, Python AI Engine, and Next.js Frontend) simultaneously using the included Python runner script:
 
 ```bash
-cd frontend
+python run_services.py
+```
+*or using Makefile:*
+```bash
+make dev
+```
+
+The services will start on:
+- **Next.js Frontend**: [http://localhost:3000](http://localhost:3000)
+- **Go Backend API**: [http://localhost:5000](http://localhost:5000)
+- **Python AI Engine**: [http://localhost:8000](http://localhost:8000)
+
+---
+
+### 2. Docker Compose
+
+To run the entire platform (including the PostgreSQL + `pgvector` database container) inside Docker:
+
+```bash
+docker-compose up --build
+```
+
+To stop all services:
+```bash
+docker-compose down
+```
+
+---
+
+### 3. Manual Local Development
+
+If you prefer launching each service individually in separate terminal windows:
+
+#### Step A: Start Database
+```bash
+docker-compose up db -d
+```
+
+#### Step B: Start Go Backend
+```bash
+cd services/auth-backend
+go run .
+```
+
+#### Step C: Start Python AI Service
+```bash
+cd services/ai-backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+#### Step D: Start Next.js Frontend
+```bash
+cd services/frontend
 npm install
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend proxies `/api/*` to the backend (see `next.config.ts`), so no env file is needed for local dev.
+---
 
-To point at a non-default backend, create `frontend/.env.local`:
+## 🛠️ Makefile Commands
 
-```env
-NEXT_PUBLIC_BACKEND_HTTP_URL=http://localhost:8000
-NEXT_PUBLIC_BACKEND_WS_URL=ws://localhost:8000
-```
+The root `Makefile` provides convenient target shortcuts for development:
+
+| Command | Description |
+| :--- | :--- |
+| `make install` | Install dependencies for Go, Python, and Next.js projects |
+| `make run-go` | Launch Go core backend service on port `5000` |
+| `make run-python` | Launch FastAPI AI service on port `8000` |
+| `make run-frontend` | Launch Next.js frontend client on port `3000` |
+| `make dev` / `make run` | Execute concurrent multi-service runner (`run_services.py`) |
+| `make build` | Compile Go binary and build production bundle for Next.js |
+| `make clean` | Remove compiled executables and temporary build caches |
+| `make clean-db` | Wipe database records while preserving table schemas |
 
 ---
 
-## Using TrueVoice
+## 🌐 API & Real-Time WebSocket Specifications
 
-### Telehealth
+### Core HTTP Endpoints
 
-1. Clinician opens `http://localhost:3000/online` and clicks **Start as clinician** → a 4-digit room code is generated.
-2. Share the code with the patient (out-of-band — text, email).
-3. Patient opens `/online`, enters the code, clicks **Join as patient**, and grants microphone + camera permission.
-4. WebRTC connects the call; patient audio is simultaneously streamed to the pipeline.
-5. Clinician sees the live dashboard (transcript · biomarkers · flags) alongside the video tile.
-6. End the call → click **Generate Report** to get the one-page brief.
+- `POST /auth/signup` - Register a new medical doctor account.
+- `POST /auth/login` - Doctor authentication (returns JWT token).
+- `POST /api/auth/aadhaar-login` - Patient Aadhaar login integration.
+- `POST /doctors/links` - Generate tokenized pre-screening link for patient.
+- `GET /api/pre-screening/{token}` - Resolve pre-screening session & fetch pre-screening state.
+- `GET /api/histories/{id}` - Fetch patient consultation history & clinical record.
+- `POST /api/histories/{id}/events` - Push timeline event into patient record.
+- `POST /api/histories/{id}/messages` - Save consultation chat message.
+- `POST /api/histories/{id}/report` - Generate & persist clinical summary report.
+- `POST /api/histories/{id}/ambulance` - Trigger emergency ambulance alert.
+- `GET /api/pharmacy/inventory` - Fetch pharmacy stock details.
+- `POST /api/pharmacy/prescriptions` - Submit & validate digital prescription.
 
-### In-person
+### WebSocket Connections
 
-1. Open `http://localhost:3000/in-person` on a single laptop and click **Start session**.
-2. Grant microphone permission. Both people speak into the same mic; Speechmatics diarization attributes utterances to clinician vs. patient.
-3. Dashboard streams live to the same browser window (or a second monitor).
-4. Click **Generate Report** at the end.
-
----
-
-## Project Structure
-
-```
-TrueVoice/
-├── backend/
-│   ├── app/
-│   │   ├── main.py              # FastAPI entry + middleware + routers
-│   │   ├── config.py            # Pydantic settings / secret masking
-│   │   ├── models.py            # Pydantic event schema (dashboard events)
-│   │   ├── rooms.py             # Ephemeral in-memory room state
-│   │   ├── eventbus.py          # Per-room async pub/sub + replay buffer
-│   │   ├── api/
-│   │   │   ├── rooms.py         # POST /api/rooms, GET /api/rooms/{id}
-│   │   │   ├── report.py        # POST/GET /api/report/{room}
-│   │   │   └── debug.py         # Opt-in debug endpoints
-│   │   ├── services/
-│   │   │   ├── distributor.py   # Fan-out 16 kHz frames to many consumers
-│   │   │   ├── speechmatics.py  # Medical STT + speaker diarization
-│   │   │   ├── thymia.py        # Helios / Apollo / Psyche biomarkers
-│   │   │   ├── concordance.py   # Minimisation matcher + biomarker gating
-│   │   │   └── claude.py        # Hot-path gloss + report synthesis
-│   │   └── ws/
-│   │       ├── audio.py         # /ws/audio/{role}/{room} ingress
-│   │       ├── dashboard.py     # /ws/dashboard/{room} event stream
-│   │       └── signaling.py     # /ws/signal/{role}/{room} WebRTC relay
-│   └── tests/                   # pytest suite (unit + live integration)
-└── frontend/
-    ├── app/
-    │   ├── page.tsx             # Landing
-    │   ├── online/              # Telehealth lobby + /patient and /clinician rooms
-    │   ├── in-person/           # Single-laptop mode
-    │   └── report/[room]/       # Evidence report viewer
-    ├── components/
-    │   ├── Dashboard.tsx        # Composed live view
-    │   ├── TranscriptLane.tsx
-    │   ├── BiomarkerLane.tsx
-    │   ├── FlagCard.tsx
-    │   ├── ConcordanceMeter.tsx
-    │   ├── ClinicianVideoPanel.tsx, VideoTile.tsx, MeetingControls.tsx
-    │   └── ui/                  # Shared primitives (buttons, badges, effects)
-    ├── lib/
-    │   ├── audioCapture.ts      # Mic → AudioWorklet → WebSocket
-    │   ├── dashboardSocket.ts   # Dashboard WS client w/ reconnect
-    │   └── useVideoCall.ts      # WebRTC + signaling hook
-    └── public/pcm-worklet.js    # 48 kHz → 16 kHz PCM16 downsampler
-```
+- `ws://localhost:5000/ws/consultation` - High-frequency WebSocket streaming audio chunks, live STT transcriptions, AI insights, and real-time medical copilot alerts.
 
 ---
 
-## API Surface
+## 📜 Contributing & License
 
-
-| Method | Path                                       | Purpose                                                      |
-| ------ | ------------------------------------------ | ------------------------------------------------------------ |
-| `GET`  | `/health`                                  | Liveness probe                                               |
-| `POST` | `/api/rooms`                               | Create an ephemeral room, returns `{room_id, created_at_ms}` |
-| `GET`  | `/api/rooms/{room_id}`                     | Check whether a room exists                                  |
-| `POST` | `/api/report/{room_id}`                    | Trigger Claude Sonnet synthesis                              |
-| `GET`  | `/api/report/{room_id}`                    | Fetch the generated report                                   |
-| `WS`   | `/ws/audio/{role}/{room_id}?mode=inperson` | Binary 40 ms PCM16 frames in                                 |
-| `WS`   | `/ws/dashboard/{room_id}`                  | JSON event stream out (with replay on connect)               |
-| `WS`   | `/ws/signal/{role}/{room_id}`              | WebRTC signaling relay (telehealth)                          |
-
-
----
-
-## Development
-
-```bash
-# Backend
-cd backend
-uv run pytest          # unit tests
-uv run pytest -m integration   # live integration tests (slower)
-uv run ruff check .
-
-# Frontend
-cd frontend
-npm run lint
-npm run build
-```
-
----
-
-## Team
-
-
-| Name                  | GitHub                                           |
-| --------------------- | ------------------------------------------------ |
-| Joan Torres Gordo     | [@joant11](https://github.com/joant11)           |
-| Indigo Luksch         | [@IndigoLuksch](https://github.com/IndigoLuksch) |
-| Oriol Morros Vilaseca | [@omorros](https://github.com/omorros)           |
-
-
----
-
-> **Disclaimer:** TrueVoice is a research-grade hackathon prototype. It is not a medical device and should not be used for clinical diagnosis.
-
+Developed for **Smart India Hackathon (SIH) 2025**.  
+All rights reserved. Designed and developed with ❤️ to revolutionize remote healthcare accessibility.

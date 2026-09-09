@@ -4,14 +4,14 @@ export function showErrorPopup(message: string) {
   if (typeof window === "undefined") return;
 
   // Remove any existing popup first
-  const existing = document.getElementById("truevoice-error-popup");
+  const existing = document.getElementById("vitalvoice-error-popup");
   if (existing) {
     existing.remove();
   }
 
   // Create overlay container
   const overlay = document.createElement("div");
-  overlay.id = "truevoice-error-popup";
+  overlay.id = "vitalvoice-error-popup";
   overlay.style.position = "fixed";
   overlay.style.top = "0";
   overlay.style.left = "0";
@@ -45,7 +45,7 @@ export function showErrorPopup(message: string) {
     </div>
     <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 700; color: #111827;">500 Internal Server Error</h3>
     <p style="margin: 0 0 20px; font-size: 14px; color: #4b5563; line-height: 1.5;">${message}</p>
-    <button id="truevoice-error-close" style="width: 100%; background-color: #ef4444; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.2s;">
+    <button id="vitalvoice-error-close" style="width: 100%; background-color: #ef4444; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 0.2s;">
       Dismiss
     </button>
   `;
@@ -54,7 +54,7 @@ export function showErrorPopup(message: string) {
   document.body.appendChild(overlay);
 
   // Close handler
-  const closeButton = modal.querySelector("#truevoice-error-close");
+  const closeButton = modal.querySelector("#vitalvoice-error-close");
   if (closeButton) {
     closeButton.addEventListener("click", () => {
       overlay.remove();

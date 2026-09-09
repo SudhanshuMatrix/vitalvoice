@@ -13,6 +13,8 @@ import { normalizeRoomId, ROOM_CODE_LEN, cn } from "@/lib/utils";
 import { requestCallMedia, describeMediaError } from "@/lib/userMedia";
 import { useVideoCall } from "@/lib/useVideoCall";
 
+import ConsultationAnalysisModal from "@/components/ConsultationAnalysisModal";
+
 type Status = "idle" | "starting" | "live" | "ended";
 
 export default function OnlineClinicianPage() {
@@ -21,6 +23,7 @@ export default function OnlineClinicianPage() {
   const roomId = normalizeRoomId(params.room);
 
   const [status, setStatus] = useState<Status>("idle");
+  const [showAnalysis, setShowAnalysis] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [startedAtMs, setStartedAtMs] = useState<number | null>(null);
@@ -102,7 +105,7 @@ export default function OnlineClinicianPage() {
   const endConsultation = () => {
     stopEverything();
     setStatus("ended");
-    if (roomId) router.push(`/report/${roomId}`);
+    setShowAnalysis(true);
   };
 
   const toggleMic = () => {
@@ -175,7 +178,16 @@ export default function OnlineClinicianPage() {
   }
 
   if (status === "ended") {
-    return null;
+    return (
+      <ConsultationAnalysisModal
+        isOpen={showAnalysis}
+        roomId={roomId}
+        onClose={() => {
+          if (roomId) router.push(`/report/${roomId}`);
+          else router.push("/online");
+        }}
+      />
+    );
   }
 
   if (status !== "live") {

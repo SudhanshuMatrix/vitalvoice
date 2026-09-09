@@ -44,13 +44,13 @@ func SeedTeamMembers(db *sql.DB) error {
 
 	docs := []TeamDocInfo{
 		{
-			Email:      "sudhanshu@truevoice.com",
+			Email:      "sudhanshu@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Sudhanshu Kumar",
 			Specialty:  "Full Stack Dev & UI/UX",
 			Conditions: []string{"Hypertension", "Chest Pain", "Palpitations"},
-			Bio:        "Lead Developer of TrueVoice specializing in interventional cardiology and telemedicine interfaces.",
-			AISummary:  "Dr. Sudhanshu is the Full Stack Lead for TrueVoice, focusing on remote care pathways and cardiac patient workflows.",
+			Bio:        "Lead Developer of VITALVOICE specializing in interventional cardiology and telemedicine interfaces.",
+			AISummary:  "Dr. Sudhanshu is the Full Stack Lead for VITALVOICE, focusing on remote care pathways and cardiac patient workflows.",
 			PatientName: "रमेश कुमार (Ramesh Kumar)",
 			ConditionCategory: "Chest Pain",
 			Report: `मरीज रमेश कुमार, उम्र 45 वर्ष, ने पिछले 24 घंटों में गंभीर सीने में दर्द (Chest Pain) और सांस फूलने की शिकायत की है। 
@@ -69,14 +69,14 @@ func SeedTeamMembers(db *sql.DB) error {
 			Pitch:        152.0,
 			PauseRatio:   0.38,
 			Chat: []struct{ Role, Content string }{
-				{"assistant", "नमस्ते! मैं ट्रूवॉइस एआई असिस्टेंट हूँ। आज आपको क्या परेशानी हो रही है?"},
+				{"assistant", "नमस्ते! मैं वाइटलवॉइस एआई असिस्टेंट हूँ। आज आपको क्या परेशानी हो रही है?"},
 				{"user", "मेरे सीने में बहुत तेज दर्द और भारीपन लग रहा है।"},
 				{"assistant", "क्या यह दर्द आपके हाथ या कंधे की तरफ भी जा रहा है, और क्या आपको सांस लेने में दिक्कत है?"},
 				{"user", "हाँ, दर्द बाएं हाथ की तरफ जा रहा है और सांस फूल रही है।"},
 			},
 		},
 		{
-			Email:      "himanshu@truevoice.com",
+			Email:      "himanshu@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Himanshu Kumar",
 			Specialty:  "PPT and Documentation",
@@ -107,7 +107,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			},
 		},
 		{
-			Email:      "samir@truevoice.com",
+			Email:      "samir@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Samir Kumar",
 			Specialty:  "PPT and Documentation",
@@ -138,7 +138,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			},
 		},
 		{
-			Email:      "deepali@truevoice.com",
+			Email:      "deepali@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Deepali",
 			Specialty:  "Research",
@@ -158,7 +158,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			Valence:      0.26,
 			Dominance:    0.46,
 			Energy:       0.11,
-			SpeakingRate: 92.0,
+			SpeakingRate: 158.0,
 			Pitch:        158.0,
 			PauseRatio:   0.26,
 			Chat: []struct{ Role, Content string }{
@@ -167,7 +167,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			},
 		},
 		{
-			Email:      "kanaklata@truevoice.com",
+			Email:      "kanaklata@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Kanaklata",
 			Specialty:  "Presentation",
@@ -196,7 +196,7 @@ func SeedTeamMembers(db *sql.DB) error {
 			},
 		},
 		{
-			Email:      "khushi@truevoice.com",
+			Email:      "khushi@vitalvoice.com",
 			Password:   "password123",
 			Name:       "Dr. Khushi Kumari",
 			Specialty:  "Presentation",

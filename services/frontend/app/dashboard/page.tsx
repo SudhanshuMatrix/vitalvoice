@@ -10,7 +10,7 @@ import ClinicianVideoPanel from "@/components/ClinicianVideoPanel";
 import { useVideoCall } from "@/lib/useVideoCall";
 
 // Environment variable for Assistant name
-const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "TrueVoice Assistant";
+const ASSISTANT_NAME = process.env.NEXT_PUBLIC_AI_ASSISTANT_NAME || "VITALVOICE Assistant";
 
 interface Patient {
 	id: string;
@@ -38,7 +38,7 @@ const LANGUAGE_MAP: Record<string, { bcp47: string; name: string }> = {
 };
 
 const ASSISTANT_GREETINGS: Record<string, string> = {
-	en: "Hello, I am the TrueVoice AI Assistant. How can I assist you with this patient's pre-screening record today?",
+	en: "Hello, I am the VITALVOICE AI Assistant. How can I assist you with this patient's pre-screening record today?",
 	hi: "नमस्ते, मैं ट्रूवॉइस एआई सहायक हूँ। आज मैं इस रोगी के प्री-स्क्रीनिंग रिकॉर्ड में आपकी कैसे मदद कर सकता हूँ?",
 	pa: "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ, ਮੈਂ ਟਰੂਵੌਇਸ ਏਆਈ ਸਹਾਇਕ ਹਾਂ। ਅੱਜ ਮੈਂ ਇਸ ਮਰੀਜ਼ ਦੇ ਪ੍ਰੀ-ਸਕ੍ਰੀਨਿੰਗ ਰਿਕਾਰਡ ਵਿੱਚ ਤੁਹਾਡੀ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
 	bn: "হ্যালো, আমি ট্রুভয়েস এআই অ্যাসিস্ট্যান্ট। আজ আমি এই রোগীর প্রাক-স্ক্রীনিং রেকর্ডে আপনাকে কীভাবে সাহায্য করতে পারি?",
@@ -1400,7 +1400,7 @@ export default function DoctorDashboard() {
 				className="min-h-screen flex flex-col items-center justify-center bg-white text-neutral-400 font-mono uppercase tracking-[0.12em] sm:tracking-[0.2em] text-[10px] sm:text-xs text-center px-6 py-4"
 			>
 				<span className="flex flex-col sm:flex-row gap-2 items-center justify-center">
-					<span>Loading TrueVoice Workspace</span>
+					<span>Loading VITALVOICE Workspace</span>
 					<span className="flex gap-1 items-center justify-center pl-1">
 						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_0ms]" />
 						<span className="h-1.5 w-1.5 rounded-full bg-orange-500 animate-[bounce_1.4s_infinite_200ms]" />
@@ -1474,11 +1474,11 @@ export default function DoctorDashboard() {
 				<div className="flex items-center gap-2 sm:gap-6 min-w-0">
 					<Link href="/" className="flex items-center gap-1.5 font-['Space_Grotesk'] text-base font-bold tracking-tight shrink-0">
 						<img
-							src="/images/logo/logo.jpeg"
-							alt="TrueVoice Logo"
+							src="/icon.svg"
+							alt="VITALVOICE Logo"
 							className="h-5 w-5 rounded object-cover shrink-0"
 						/>
-						<span className="text-orange-500 ml-1">TRUE</span>
+						<span className="text-orange-500 ml-1">VITAL</span>
 						<span className="text-neutral-900 -ml-1">VOICE</span>
 					</Link>
 					{loadingDoctor ? (
@@ -2522,7 +2522,7 @@ export default function DoctorDashboard() {
 									<div className="max-w-2xl bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm">
 										<h3 className="text-lg font-bold font-['Space_Grotesk'] mb-2">Create New Prescription</h3>
 										<p className="text-xs text-neutral-500 mb-6">
-											Search for a branded medicine to prescribe. TrueVoice will display pricing information and compare it with the cheaper generic equivalents.
+											Search for a branded medicine to prescribe. VITALVOICE will display pricing information and compare it with the cheaper generic equivalents.
 										</p>
 
 										{prescSuccess && (
@@ -2744,7 +2744,7 @@ export default function DoctorDashboard() {
 								)}
 
 								{activeTab === "assistant" && (
-									/* Conversational grounding Siri-like TrueVoice AI Assistant */
+									/* Conversational grounding Siri-like VITALVOICE AI Assistant */
 									<div className="flex flex-col border border-neutral-200/80 rounded-2xl h-[500px] bg-white overflow-hidden shadow-sm">
 										{/* Assistant Header */}
 										<div className="bg-neutral-50 border-b border-neutral-100 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

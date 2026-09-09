@@ -104,13 +104,13 @@ self.addEventListener("fetch", (event) => {
 });
 
 function log(msg) {
-	console.log(`[TrueVoice SW] ${msg}`);
+	console.log(`[VITALVOICE SW] ${msg}`);
 }
 
 // Push Notification Event: handles background notifications
 self.addEventListener("push", (event) => {
 	log("Push notification received");
-	let data = { title: "🚨 Emergency Notification", body: "New urgent alert from TrueVoice" };
+	let data = { title: "🚨 Emergency Notification", body: "New urgent alert from VITALVOICE" };
 	if (event.data) {
 		try {
 			data = event.data.json();
@@ -131,7 +131,7 @@ self.addEventListener("push", (event) => {
 		}
 	};
 
-	event.waitUntil(self.registration.showNotification(data.title || "TrueVoice Alert", options));
+	event.waitUntil(self.registration.showNotification(data.title || "VITALVOICE Alert", options));
 });
 
 // Notification Click Event: focus or open dashboard

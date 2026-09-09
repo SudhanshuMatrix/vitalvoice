@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { startAudioCapture, AudioCaptureHandle } from "@/lib/audioCapture";
 import { BACKEND_WS } from "@/lib/types";
@@ -13,13 +13,17 @@ import ParticipantGrid from "@/components/ParticipantGrid";
 import InviteModal from "@/components/InviteModal";
 import { useDashboardEvents } from "@/lib/dashboardSocket";
 
+import ConsultationAnalysisModal from "@/components/ConsultationAnalysisModal";
+
 type Status = "idle" | "starting" | "live" | "full" | "ended";
 
 export default function OnlinePatientPage() {
   const params = useParams();
+  const router = useRouter();
   const roomId = normalizeRoomId(params.room);
 
   const [status, setStatus] = useState<Status>("idle");
+  const [showAnalysis, setShowAnalysis] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [micOn, setMicOn] = useState(true);
@@ -195,14 +199,23 @@ export default function OnlinePatientPage() {
 
   if (status === "ended") {
     return (
-      <ErrorShell title="Session ended" body="You’ve left the call.">
-        <Link
-          href="/online"
-          className="mt-6 inline-flex items-center rounded-[10px] bg-orange-500 px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-black hover:bg-orange-400"
-        >
-          Back to telehealth
-        </Link>
-      </ErrorShell>
+      <>
+        <ConsultationAnalysisModal
+          isOpen={showAnalysis}
+          roomId={roomId}
+          onClose={() => router.push("/online")}
+        />
+        {!showAnalysis && (
+          <ErrorShell title="Session ended" body="You’ve left the call.">
+            <Link
+              href="/online"
+              className="mt-6 inline-flex items-center rounded-[10px] bg-orange-500 px-6 py-3 text-[11px] font-bold uppercase tracking-[0.22em] text-black hover:bg-orange-400"
+            >
+              Back to telehealth
+            </Link>
+          </ErrorShell>
+        )}
+      </>
     );
   }
 

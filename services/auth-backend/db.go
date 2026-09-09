@@ -273,6 +273,21 @@ func runMigrations() error {
 		`CREATE INDEX IF NOT EXISTS idx_medicine_bids_order ON medicine_bids(order_id);`,
 		`CREATE INDEX IF NOT EXISTS idx_medicine_bids_pharmacy ON medicine_bids(pharmacy_id);`,
 		`ALTER TABLE medicine_orders ADD COLUMN IF NOT EXISTS awarded_bid_id UUID;`,
+
+		`CREATE TABLE IF NOT EXISTS consultation_analyses (
+			id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+			consultation_id VARCHAR(255) NOT NULL,
+			health_history_id UUID REFERENCES histories(id) ON DELETE CASCADE,
+			doctor_id UUID REFERENCES users(id) ON DELETE SET NULL,
+			overall_status VARCHAR(50) NOT NULL,
+			summary TEXT NOT NULL,
+			voice_analysis JSONB NOT NULL,
+			video_analysis JSONB NOT NULL,
+			recommendation TEXT NOT NULL,
+			created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE INDEX IF NOT EXISTS idx_consultation_analyses_consultation ON consultation_analyses(consultation_id);`,
+		`CREATE INDEX IF NOT EXISTS idx_consultation_analyses_history ON consultation_analyses(health_history_id);`,
 	}
 
 	for _, query := range queries {

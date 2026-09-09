@@ -49,8 +49,8 @@ export default function InviteModal({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: "Join TrueVoice Consultation Call",
-          text: `Join the TrueVoice video consultation (Room ${roomId}):`,
+          title: "Join VITALVOICE Consultation Call",
+          text: `Join the VITALVOICE video consultation (Room ${roomId}):`,
           url: shareUrl,
         });
       } catch {}

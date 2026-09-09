@@ -56,7 +56,7 @@ function Waveform({ bars = 48, className }: { bars?: number; className?: string 
 
 /* Staggered wordmark: per-letter blur + slide reveal                         */
 function Wordmark() {
-  const letters = "TRUEVOICE".split("");
+  const letters = "VITALVOICE".split("");
   return (
     <h1 className="text-center font-['Space_Grotesk'] font-black tracking-[-0.045em] leading-[0.88] text-[clamp(2.2rem,13vw,11rem)] flex justify-center">
       {letters.map((ch, i) => (
@@ -71,7 +71,7 @@ function Wordmark() {
           }}
           className={cn(
             "inline-block",
-            i < 4 ? "text-neutral-900" : "text-orange-500"
+            i < 5 ? "text-orange-500" : "text-neutral-900"
           )}
         >
           {ch}
@@ -550,11 +550,11 @@ export default function HealthHiveLanding() {
           className="flex items-center gap-2 font-['Space_Grotesk'] text-[17px] font-bold tracking-tight"
         >
           <img
-            src="/images/logo/logo.jpeg"
-            alt="TrueVoice Logo"
+            src="/icon.svg"
+            alt="VITALVOICE Logo"
             className="h-6 w-6 rounded-md object-cover shrink-0"
           />
-          <span className="text-orange-500 ml-1">TRUE</span>
+          <span className="text-orange-500 ml-1">VITAL</span>
           <span className="text-neutral-900 -ml-1">VOICE</span>
         </Link>
 
@@ -1044,7 +1044,7 @@ export default function HealthHiveLanding() {
                 <h2 className="font-['Space_Grotesk'] text-3xl md:text-5xl font-bold tracking-tight">
                   Meet the minds
                   <br />
-                  <span className="text-neutral-400">behind TrueVoice.</span>
+                  <span className="text-neutral-400">behind VITALVOICE.</span>
                 </h2>
               </div>
               
@@ -1101,11 +1101,11 @@ export default function HealthHiveLanding() {
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center md:text-left">
           <div className="flex items-center justify-center md:justify-start gap-2 font-['Space_Grotesk'] text-sm font-bold tracking-tight">
             <img
-              src="/images/logo/logo.jpeg"
-              alt="TrueVoice Logo"
+              src="/icon.svg"
+              alt="VITALVOICE Logo"
               className="h-5 w-5 rounded object-cover shrink-0"
             />
-            <span className="text-orange-500 ml-1">TRUE</span>
+            <span className="text-orange-500 ml-1">VITAL</span>
             <span className="text-neutral-900 -ml-1">VOICE</span>
           </div>
           <p className="text-[10px] font-mono uppercase tracking-[0.22em] text-neutral-400">
