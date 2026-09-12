@@ -132,16 +132,18 @@ export default function MedicineDeliveryModal({
 			if (!res.ok) throw new Error("Failed to load prescriptions");
 			const data: Prescription[] = await res.json();
 
-			// Filter prescriptions for this history if available, or use all
-			const historyPrescriptions = data.filter((p) => p.history_id === historyId);
-			const activePrescriptions = historyPrescriptions.length > 0 ? historyPrescriptions : data;
+			// Filter prescriptions strictly for this history if historyId is provided
+			const historyPrescriptions = historyId ? data.filter((p) => p.history_id === historyId) : data;
 
-			setPrescriptions(activePrescriptions);
+			setPrescriptions(historyPrescriptions);
 
-			if (activePrescriptions.length > 0) {
-				const firstP = activePrescriptions[0];
+			if (historyPrescriptions.length > 0) {
+				const firstP = historyPrescriptions[0];
 				setSelectedPrescriptionId(firstP.id);
 				autoFillItems(firstP.items, 30);
+			} else {
+				setSelectedPrescriptionId("");
+				setItems([]);
 			}
 		} catch (err: any) {
 			setError(err.message);

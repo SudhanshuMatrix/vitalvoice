@@ -42,12 +42,29 @@ func SeedTeamMembers(db *sql.DB) error {
 	}
 	passHash := string(hashedPassword)
 
-	// Clear pharmacy tables and medicines table during seeding as requested
-	_, err = db.Exec("TRUNCATE TABLE medicine_bids, medicine_orders, pharmacy_profiles, medicines CASCADE;")
+	// Clear pharmacy tables, prescriptions, prescription items, medicines, and all history data during seeding
+	_, err = db.Exec(`
+		TRUNCATE TABLE 
+			medicine_bids, 
+			medicine_orders, 
+			pharmacy_profiles, 
+			medicines, 
+			prescription_items, 
+			prescriptions, 
+			access_requests, 
+			embeddings, 
+			reports, 
+			attachments, 
+			conversation_messages, 
+			voice_analysis, 
+			timeline_events, 
+			histories 
+		CASCADE;
+	`)
 	if err != nil {
-		log.Printf("[Auto-Seed] Warning: Failed to clear pharmacy and medicine tables: %v", err)
+		log.Printf("[Auto-Seed] Warning: Failed to clear database tables: %v", err)
 	} else {
-		log.Println("[Auto-Seed] Cleared pharmacy and medicine tables.")
+		log.Println("[Auto-Seed] Cleared pharmacy, medicine, prescription, and history tables.")
 	}
 
 	// Re-seed standard medicine catalog
