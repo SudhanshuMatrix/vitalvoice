@@ -42,7 +42,49 @@ func SeedTeamMembers(db *sql.DB) error {
 	}
 	passHash := string(hashedPassword)
 
+	// Clear pharmacy tables and medicines table during seeding as requested
+	_, err = db.Exec("TRUNCATE TABLE medicine_bids, medicine_orders, pharmacy_profiles, medicines CASCADE;")
+	if err != nil {
+		log.Printf("[Auto-Seed] Warning: Failed to clear pharmacy and medicine tables: %v", err)
+	} else {
+		log.Println("[Auto-Seed] Cleared pharmacy and medicine tables.")
+	}
+
+	// Re-seed standard medicine catalog
+	seedMedicines()
+
 	docs := []TeamDocInfo{
+		{
+			Email:             "doc@truevoice.com",
+			Password:          "password123",
+			Name:              "Dr. TrueVoice",
+			Specialty:         "General Medicine & Telehealth",
+			Conditions:        []string{"General Consultation", "Fever", "Hypertension", "Respiratory Care"},
+			Bio:               "Lead Clinician at TrueVoice specializing in general practice, remote patient monitoring, and AI-assisted clinical decision support.",
+			AISummary:         "Dr. TrueVoice is the primary clinician for TrueVoice, managing virtual patient consultations and emergency triage pathways.",
+			PatientName:       "विक्रम शर्मा (Vikram Sharma)",
+			ConditionCategory: "General Consultation",
+			Report: `मरीज विक्रम शर्मा, उम्र 40 वर्ष, ने सामान्य स्वास्थ्य परीक्षण और प्राथमिक परामर्श (General Triage & Consultation) प्राप्त किया है।
+स्वर विश्लेषण सामान्य सीमा में (Arousal: 0.50, Valence: 0.50, Energy: 0.20) पाया गया है।
+रक्तचाप और वाइटल्स नियंत्रित हैं, नियमित व्यायाम और स्वास्थ्य निगरानी की सलाह।`,
+			Transcript:   "डॉक्टर साहब, मैं अपने सामान्य स्वास्थ्य जांच के लिए आया हूँ। हाल ही में मुझे हल्का बुखार और थकान महसूस हुई थी।",
+			Symptom:      "General Health Checkup",
+			Severity:     4,
+			Temperature:  98.6,
+			Arousal:      0.50,
+			Valence:      0.50,
+			Dominance:    0.50,
+			Energy:       0.20,
+			SpeakingRate: 105.0,
+			Pitch:        145.0,
+			PauseRatio:   0.22,
+			Chat: []struct{ Role, Content string }{
+				{"assistant", "नमस्ते! ट्रूवॉयस / वाइटलवॉइस में आपका स्वागत है। आज आपकी क्या सहायता कर सकता हूँ?"},
+				{"user", "नमस्ते डॉक्टर साहब, मैं एक सामान्य स्वास्थ्य जांच कराना चाहता हूँ।"},
+				{"assistant", "जरूर! क्या आपको हाल में बुखार, सिरदर्द या थकान जैसी कोई तकलीफ महसूस हुई है?"},
+				{"user", "हाँ, पिछले कुछ दिनों से थोड़ी थकान महसूस हो रही थी।"},
+			},
+		},
 		{
 			Email:      "sudhanshu@vitalvoice.com",
 			Password:   "password123",
@@ -239,6 +281,8 @@ func SeedTeamMembers(db *sql.DB) error {
 			} else {
 				return fmt.Errorf("failed to check user: %w", err)
 			}
+		} else {
+			_, _ = db.Exec("UPDATE users SET password_hash = $1 WHERE id = $2", passHash, userID)
 		}
 
 		var profileID string

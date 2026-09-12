@@ -381,6 +381,10 @@ func seedMedicines() {
 // CleanDBData deletes all data from tables while preserving structural integrity
 func CleanDBData() error {
 	tables := []string{
+		"medicine_bids",
+		"medicine_orders",
+		"pharmacy_profiles",
+		"medicines",
 		"access_requests",
 		"embeddings",
 		"reports",
