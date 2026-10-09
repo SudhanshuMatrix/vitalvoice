@@ -425,34 +425,16 @@ const TEAM_MEMBERS = [
     bg: "#e95f2a",
   },
   {
-    name: "Himanshu Kumar",
-    role: "PPT and Documentation",
-    image: "/images/team/4.jpeg",
-    initials: "HK",
+    name: "Raunak Bhagat",
+    role: "Team Member",
+    image: "/images/team/rb.jpeg",
+    initials: "RB",
   },
   {
-    name: "Samir Kumar",
-    role: "PPT and Documentation",
-    image: "/images/team/2.jpeg",
-    initials: "SK",
-  },
-  {
-    name: "Deepali",
-    role: "Research",
+    name: "Rishabh Kumar",
+    role: "Team Member",
     image: "",
-    initials: "DK",
-  },
-  {
-    name: "Kanaklata",
-    role: "Presentation",
-    image: "",
-    initials: "KT",
-  },
-  {
-    name: "Khushi Kumari",
-    role: "Presentation ",
-    image: "",
-    initials: "KK",
+    initials: "RK",
   },
 ];
 
